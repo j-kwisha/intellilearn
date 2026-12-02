@@ -227,9 +227,23 @@ def grade_essay(data: dict):
         else:
             content = {**data, "rubric": rubric}
             model_name = "qwen/qwen3.8-27b"
-            raw = request_json(groq_client, model_name, GRADING_PROMPT, content)
+            raw = request_json(groq_client, model_name, GRADING_PROMPT, content, timeout=30, max_tokens=1600)
         result = validate_evaluation(raw, rubric)
         return {**result, "status": "graded", "ai_model": model_name}
+    except RateLimitError as exc:
+        provider_wait = provider_retry_after_seconds(exc)
+        print("Essay grading unavailable: provider_rate_limit")
+        raise HTTPException(
+            status_code=503,
+            detail="AI essay grading is busy. Please try again shortly.",
+            headers={
+                "Retry-After": str(provider_wait or 60),
+                "X-Retry-Source": "provider" if provider_wait else "estimate",
+            },
+        ) from exc
+    except APITimeoutError as exc:
+        print("Essay grading unavailable: provider_timeout")
+        raise HTTPException(status_code=503, detail="AI essay grading timed out. Please try again.") from exc
     except Exception as exc:
         print(f"Essay grading failed: {type(exc).__name__}")
         raise HTTPException(status_code=502, detail="Essay grading failed; retry or contact the instructor") from exc
