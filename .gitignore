@@ -34,3 +34,5 @@ Thumbs.db
 *.backup
 __pycache__/
 *.py[cod]
+ai-service/.venv/
+ai-service/evaluation/results/pilot_model.pkl
