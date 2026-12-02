@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 import warnings
 import json
 from essay_grading import (validate_rubric, validate_evaluation, request_json, generate_rubric_draft, GRADING_PROMPT)
-from chat_intents import matches_keyword
+from chat_intents import matches_keyword, parse_scope_marker
 from material_retrieval import select_evidence, bounded_history
 from quiz_generation import generate_quiz_draft
 from retry_timing import provider_retry_after_seconds
@@ -297,7 +297,8 @@ def chatbot(data: ChatRequest):
                 "- Keep each paragraph to 2-3 sentences max\n"
                 "- Use short bold labels to separate sections when needed\n"
                 "Do NOT ask clarifying questions — give direct answers. "
-                "If the question is completely unrelated to education, say it is outside your coverage. "
+                "If the question is completely unrelated to education, begin the response exactly with "
+                "[OUT_OF_SCOPE] and briefly say it is outside your educational coverage. "
                 f"Course context: {data.course_name or 'General'}"
             )
             messages = [{"role": "system", "content": system_prompt}] + history + [
@@ -310,7 +311,11 @@ def chatbot(data: ChatRequest):
             temperature=0.1 if material_mode else 0.7,
         )
         answer = response.choices[0].message.content.strip()
-        result = {"response": answer, "in_scope": True}
+        if material_mode:
+            in_scope = True
+        else:
+            answer, in_scope = parse_scope_marker(answer)
+        result = {"response": answer, "in_scope": in_scope}
         if evidence is not None:
             result.update({"sources": evidence["sources"], "context_scope": evidence["context_scope"]})
         return result
