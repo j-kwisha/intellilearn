@@ -9,9 +9,10 @@ from dotenv import load_dotenv
 import warnings
 import json
 from essay_grading import (validate_rubric, validate_evaluation, request_json, generate_rubric_draft, GRADING_PROMPT)
-from chat_intents import matches_keyword
+from chat_intents import matches_keyword, parse_scope_marker
 from material_retrieval import select_evidence, bounded_history
 from quiz_generation import generate_quiz_draft
+from retry_timing import provider_retry_after_seconds
 
 # Suppress sklearn feature name warnings
 warnings.filterwarnings("ignore", message="X does not have valid feature names")
@@ -190,11 +191,17 @@ def generate_quiz(data: dict):
     if not isinstance(source, str) or not source.strip() or len(source) > 24000:
         raise HTTPException(status_code=422, detail="Readable lesson text is required (max 24000 characters)")
     try:
-        return generate_quiz_draft(groq_client, source, data.get("question_count", 5), data.get("instructions", ""))
+        return generate_quiz_draft(groq_client.with_options(max_retries=0), source, data.get("question_count", 5), data.get("instructions", ""))
     except RateLimitError as exc:
-        raise HTTPException(status_code=503, detail="AI quiz generation is busy. Please try again shortly.", headers={"Retry-After": "60"}) from exc
+        print("Quiz draft unavailable: provider_rate_limit")
+        provider_wait = provider_retry_after_seconds(exc)
+        raise HTTPException(status_code=503, detail="AI quiz generation is busy. Please try again shortly.",
+                            headers={"Retry-After": str(provider_wait or 60),
+                                     "X-Retry-Source": "provider" if provider_wait else "estimate"}) from exc
     except APITimeoutError as exc:
-        raise HTTPException(status_code=503, detail="AI quiz generation timed out. Please try again.") from exc
+        print("Quiz draft unavailable: provider_timeout")
+        raise HTTPException(status_code=503, detail="AI quiz generation timed out. Please try again.",
+                            headers={"Retry-After": "30", "X-Retry-Source": "estimate"}) from exc
     except Exception as exc:
         print(f"Quiz draft generation failed: {type(exc).__name__}")
         raise HTTPException(status_code=502, detail="AI could not return a valid quiz draft") from exc
@@ -220,9 +227,23 @@ def grade_essay(data: dict):
         else:
             content = {**data, "rubric": rubric}
             model_name = "qwen/qwen3.8-27b"
-            raw = request_json(groq_client, model_name, GRADING_PROMPT, content)
+            raw = request_json(groq_client, model_name, GRADING_PROMPT, content, timeout=30, max_tokens=1600)
         result = validate_evaluation(raw, rubric)
         return {**result, "status": "graded", "ai_model": model_name}
+    except RateLimitError as exc:
+        provider_wait = provider_retry_after_seconds(exc)
+        print("Essay grading unavailable: provider_rate_limit")
+        raise HTTPException(
+            status_code=503,
+            detail="AI essay grading is busy. Please try again shortly.",
+            headers={
+                "Retry-After": str(provider_wait or 60),
+                "X-Retry-Source": "provider" if provider_wait else "estimate",
+            },
+        ) from exc
+    except APITimeoutError as exc:
+        print("Essay grading unavailable: provider_timeout")
+        raise HTTPException(status_code=503, detail="AI essay grading timed out. Please try again.") from exc
     except Exception as exc:
         print(f"Essay grading failed: {type(exc).__name__}")
         raise HTTPException(status_code=502, detail="Essay grading failed; retry or contact the instructor") from exc
@@ -290,7 +311,8 @@ def chatbot(data: ChatRequest):
                 "- Keep each paragraph to 2-3 sentences max\n"
                 "- Use short bold labels to separate sections when needed\n"
                 "Do NOT ask clarifying questions — give direct answers. "
-                "If the question is completely unrelated to education, say it is outside your coverage. "
+                "If the question is completely unrelated to education, begin the response exactly with "
+                "[OUT_OF_SCOPE] and briefly say it is outside your educational coverage. "
                 f"Course context: {data.course_name or 'General'}"
             )
             messages = [{"role": "system", "content": system_prompt}] + history + [
@@ -303,7 +325,11 @@ def chatbot(data: ChatRequest):
             temperature=0.1 if material_mode else 0.7,
         )
         answer = response.choices[0].message.content.strip()
-        result = {"response": answer, "in_scope": True}
+        if material_mode:
+            in_scope = True
+        else:
+            answer, in_scope = parse_scope_marker(answer)
+        result = {"response": answer, "in_scope": in_scope}
         if evidence is not None:
             result.update({"sources": evidence["sources"], "context_scope": evidence["context_scope"]})
         return result

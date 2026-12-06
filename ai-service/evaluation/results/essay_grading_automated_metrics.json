@@ -1,0 +1,21 @@
+{
+  "test_count": 20,
+  "valid_grade_count": 20,
+  "failed_request_count": 0,
+  "passing_percentage": 75.0,
+  "reference_type": "provisional controlled-case scores pending two-instructor validation",
+  "true_negative": 10,
+  "false_positive": 0,
+  "false_negative": 3,
+  "true_positive": 7,
+  "pass_fail_accuracy": 0.85,
+  "pass_fail_precision": 1.0,
+  "pass_fail_recall": 0.7,
+  "pass_fail_f1_score": 0.8235294117647058,
+  "mean_absolute_error_points": 0.55,
+  "root_mean_squared_error_points": 0.758287544405155,
+  "within_one_point_count": 19,
+  "within_two_points_count": 20,
+  "mean_latency_seconds": 17.924599999999995,
+  "note": "Replace provisional scores with two instructors' agreed scores before reporting final research accuracy."
+}

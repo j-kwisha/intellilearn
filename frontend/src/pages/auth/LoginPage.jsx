@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContextStore';
 import api from '../../services/api';
 import heroImg from '../../assets/Student_LandingPage.png';
+import ThemeSwitch from '../../components/shared/ThemeSwitch';
+import useSiteTheme from '../../hooks/useSiteTheme';
 
 import imgLearningPath from '../../assets/Personalized_Learning_Path.png';
 import imgFeedback     from '../../assets/Instant_Feedback_System.png';
@@ -32,6 +34,7 @@ const features = [
 
 export default function LoginPage() {
   const { login, completeAdminLogin, register } = useAuth();
+  const [darkMode, toggleTheme] = useSiteTheme();
   const navigate = useNavigate();
   const containerRef = useRef(null);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -41,6 +44,7 @@ export default function LoginPage() {
   const [loginLoading, setLoginLoading] = useState(false);
   const [adminChallenge, setAdminChallenge] = useState('');
   const [adminCode, setAdminCode] = useState('');
+  const adminCodeInputs = useRef([]);
   const [showPassword, setShowPassword] = useState(false);
   const [showRegPw, setShowRegPw]       = useState(false);
   const [regForm, setRegForm]   = useState({ first_name:'', last_name:'', email:'', password:'', password_confirmation:'' });
@@ -53,17 +57,38 @@ export default function LoginPage() {
   const [resendSent, setResendSent] = useState(false);
 
   useEffect(() => {
+    if (adminChallenge) adminCodeInputs.current[0]?.focus();
+  }, [adminChallenge]);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     el.focus();
     const onScroll = () => setActiveSlide(Math.round(el.scrollTop / el.clientHeight));
     el.addEventListener('scroll', onScroll, { passive:true });
-    const onWheel = (e) => { e.preventDefault(); el.scrollBy({ top:e.deltaY, behavior:'auto' }); };
+    const onWheel = (e) => {
+      const featuresSlide = e.target instanceof Element ? e.target.closest('.ll-features-slide') : null;
+      if (featuresSlide && featuresSlide.scrollHeight > featuresSlide.clientHeight) {
+        const canScroll = e.deltaY > 0
+          ? featuresSlide.scrollTop + featuresSlide.clientHeight < featuresSlide.scrollHeight - 1
+          : featuresSlide.scrollTop > 1;
+        if (canScroll) {
+          e.preventDefault();
+          featuresSlide.scrollBy({ top: e.deltaY, behavior: 'auto' });
+          return;
+        }
+      }
+      e.preventDefault();
+      el.scrollBy({ top:e.deltaY, behavior:'auto' });
+    };
     document.addEventListener('wheel', onWheel, { passive:false });
     return () => { el.removeEventListener('scroll', onScroll); document.removeEventListener('wheel', onWheel); };
   }, []);
 
-  const scrollTo = (idx) => containerRef.current?.scrollTo({ top: idx * containerRef.current.clientHeight, behavior:'smooth' });
+  const scrollTo = (idx) => {
+    if (idx === 1) containerRef.current?.querySelector('.ll-features-slide')?.scrollTo({ top: 0 });
+    containerRef.current?.scrollTo({ top: idx * containerRef.current.clientHeight, behavior:'smooth' });
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault(); setLoginError(''); setLoginLoading(true);
@@ -102,6 +127,44 @@ export default function LoginPage() {
     } catch (err) {
       setLoginError(err.response?.data?.message || 'Could not verify the code.');
     } finally { setLoginLoading(false); }
+  };
+
+  const updateAdminCode = (startIndex, rawValue) => {
+    const digits = rawValue.replace(/\D/g, '');
+    if (!digits) {
+      setAdminCode(code => code.length > startIndex
+        ? code.slice(0, startIndex) + code.slice(startIndex + 1)
+        : code);
+      return;
+    }
+
+    const effectiveIndex = Math.min(startIndex, adminCode.length);
+    setAdminCode(currentCode => {
+      const index = Math.min(startIndex, currentCode.length);
+      return (currentCode.slice(0, index) + digits.slice(0, 6 - index) + currentCode.slice(index + 1)).slice(0, 6);
+    });
+    const focusIndex = Math.min(effectiveIndex + digits.length, 5);
+    adminCodeInputs.current[focusIndex]?.focus();
+  };
+
+  const handleAdminCodePaste = (event, startIndex = 0) => {
+    const digits = event.clipboardData.getData('text').replace(/\D/g, '');
+    if (!digits) return;
+    event.preventDefault();
+    event.stopPropagation();
+    updateAdminCode(startIndex, digits);
+  };
+
+  const handleAdminCodeKeyDown = (event, index) => {
+    if (event.key === 'Backspace' && !adminCode[index] && index > 0) {
+      adminCodeInputs.current[index - 1]?.focus();
+    } else if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault();
+      adminCodeInputs.current[index - 1]?.focus();
+    } else if (event.key === 'ArrowRight' && index < 5) {
+      event.preventDefault();
+      adminCodeInputs.current[index + 1]?.focus();
+    }
   };
 
   const handleRegister = async (e) => {
@@ -149,7 +212,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ width:'100vw', height:'100vh', overflow:'hidden', fontFamily:"'Plus Jakarta Sans','DM Sans',sans-serif" }}>
+    <div className="ll-page" style={{ width:'100vw', height:'100vh', overflow:'hidden', fontFamily:"'Plus Jakarta Sans','DM Sans',sans-serif" }}>
       <style>{`
         :root {
           --navy: #0B2A6F;
@@ -159,6 +222,17 @@ export default function LoginPage() {
           --page-bg: #EAF3FF;
           --muted: #4A6FA5;
           --violet-end: #5B5BE6;
+        }
+        .ll-page{
+          --ambient-feature-a:rgba(59,130,246,.17);
+          --ambient-feature-b:rgba(14,165,233,.12);
+          --ambient-form:rgba(78,139,231,.13);
+          --ambient-ring:rgba(37,99,235,.15);
+          --ambient-dot:rgba(37,99,235,.24);
+          --auth-blob-one:rgba(191,219,254,.55);
+          --auth-blob-two:rgba(219,234,254,.6);
+          --auth-blob-three:rgba(147,197,253,.35);
+          --auth-blob-four:rgba(147,197,253,.4);
         }
 
         /* ── scrollbar hide ── */
@@ -187,12 +261,45 @@ export default function LoginPage() {
           width:0;flex:1;
         }
         .feat-card:hover{transform:translateY(-6px);box-shadow:0 12px 30px rgba(37,99,235,.18)}
+        .ll-features-header{display:flex;align-items:flex-start;justify-content:space-between;gap:32px;padding:40px 48px 24px}
+        .ll-features-header,.ll-features-slide .feat-grid,.ll-journey{flex-shrink:0}
+        .ll-features-header,.ll-features-slide .feat-grid,.ll-journey{position:relative;z-index:1}
+        .ll-ambient-orb{position:absolute;z-index:0;pointer-events:none;border-radius:50%;will-change:transform}
+        .ll-ambient-orb--feature-a{top:72px;right:24px;width:clamp(240px,30vw,440px);aspect-ratio:1;background:radial-gradient(circle,var(--ambient-feature-a) 0%,transparent 70%);animation:llAmbientDrift 20s ease-in-out infinite alternate}
+        .ll-ambient-orb--feature-b{bottom:28px;left:24px;width:clamp(260px,35vw,520px);aspect-ratio:1;background:radial-gradient(circle,var(--ambient-feature-b) 0%,transparent 72%);animation:llAmbientDrift 26s ease-in-out infinite alternate-reverse}
+        .ll-ambient-ring{position:absolute;z-index:0;pointer-events:none;border:1px solid var(--ambient-ring);border-radius:50%;animation:llRingDrift 28s ease-in-out infinite alternate}
+        .ll-ambient-ring--one{top:190px;left:33%;width:180px;height:180px}
+        .ll-ambient-ring--two{right:8%;bottom:120px;width:116px;height:116px;animation-duration:23s;animation-direction:alternate-reverse}
+        .ll-ambient-dot{position:absolute;z-index:0;width:7px;height:7px;border-radius:50%;background:var(--ambient-dot);box-shadow:0 0 16px var(--ambient-dot);pointer-events:none;animation:llDotDrift 12s ease-in-out infinite alternate}
+        .ll-ambient-dot--one{top:36%;left:18%}
+        .ll-ambient-dot--two{right:23%;bottom:25%;width:5px;height:5px;animation-delay:-5s}
+        .ll-ambient-orb--form{bottom:-170px;left:-180px;width:480px;height:480px;background:radial-gradient(circle,var(--ambient-form) 0%,transparent 72%);animation:llAmbientDrift 28s ease-in-out infinite alternate-reverse}
+        .ll-auth-blob{will-change:transform;animation:llBlobDrift 24s ease-in-out infinite}
+        .ll-auth-blob--two{animation-duration:30s;animation-direction:reverse}
+        .ll-auth-blob--three{animation-duration:26s}
+        .ll-auth-blob--four{animation-duration:19s;animation-direction:reverse}
+        @keyframes llAmbientDrift{from{transform:translate3d(-28px,20px,0) scale(.96)}to{transform:translate3d(34px,-26px,0) scale(1.04)}}
+        @keyframes llRingDrift{from{transform:translate3d(-12px,16px,0) rotate(-8deg)}to{transform:translate3d(24px,-22px,0) rotate(12deg)}}
+        @keyframes llDotDrift{from{transform:translate3d(-5px,8px,0);opacity:.45}to{transform:translate3d(10px,-12px,0);opacity:1}}
+        @keyframes llBlobDrift{0%{transform:translate3d(-26px,16px,0) scale(.96);opacity:.78}50%{transform:translate3d(28px,-22px,0) scale(1.03);opacity:1}100%{transform:translate3d(-16px,22px,0) scale(.98);opacity:.84}}
+        @media(prefers-reduced-motion:reduce){.ll-ambient-orb,.ll-ambient-ring,.ll-ambient-dot,.ll-auth-blob{animation:none;will-change:auto}}
+        .ll-features-title{font-size:clamp(38px,3.4vw,64px);font-weight:800;color:var(--navy);line-height:1.1;margin:0;letter-spacing:-.03em}
+        .ll-features-intro{flex:0 0 320px;font-size:17px;color:var(--muted);line-height:1.75;margin:0;text-align:right;padding-top:16px;font-family:'DM Sans',sans-serif}
+        .ll-journey{margin:auto 48px;padding:20px 0 32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center}
+        .ll-journey-title{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(14px,2.2vw,38px);font:italic 700 clamp(34px,3.6vw,66px)/1.2 'Poppins',sans-serif;letter-spacing:-.035em;color:var(--navy);margin:0}
+        .ll-journey-separator{display:block;flex:0 0 clamp(12px,1.1vw,19px);width:clamp(12px,1.1vw,19px);height:clamp(12px,1.1vw,19px);border:2px solid var(--blue-600);border-radius:50%}
+        .ll-journey-cta{border:0;border-bottom:2px solid var(--blue-600);background:transparent;color:var(--navy);padding:9px 2px;font:700 15px 'Plus Jakarta Sans',sans-serif;letter-spacing:.08em;cursor:pointer;transition:color .15s,transform .15s}
+        .ll-journey-cta:hover{color:var(--blue-600);transform:translateY(-2px)}
+        .ll-journey-cta:focus-visible{outline:3px solid #7ba7ff;outline-offset:3px}
 
         /* ── inputs ── */
         .ll-wrap{display:flex;align-items:center;border:1.5px solid #C9DBF5;border-radius:16px;background:#F5F9FF;overflow:hidden;transition:border-color .2s,box-shadow .2s;height:58px}
         .ll-wrap:focus-within{border-color:var(--blue-600);box-shadow:0 0 0 3px rgba(37,99,235,.15);background:#fff}
         .ll-inp{flex:1;padding:0 10px 0 0;border:none;background:transparent;font-size:14px;color:#0f172a;outline:none;font-family:'DM Sans',sans-serif;height:100%}
         .ll-inp::placeholder{color:#94a3b8}
+        .ll-otp-digit{width:100%;height:52px;box-sizing:border-box;border:1px solid #D1D5DB;border-radius:5px;background:#fff;color:#0f172a;text-align:center;font:600 20px 'DM Sans',sans-serif;outline:none;transition:border-color .15s,box-shadow .15s}
+        .ll-otp-digit:focus{border-color:#6D63F5;box-shadow:0 0 0 2px rgba(109,99,245,.18)}
+        .ll-otp-digit:disabled{background:#F1F5F9;color:#64748b;cursor:not-allowed}
 
         /* ── login button ── */
         .ll-btn{width:100%;background:linear-gradient(90deg,#2F7BFF 0%,var(--violet-end) 100%);color:#fff;border:none;border-radius:999px;padding:16px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 24px rgba(37,99,235,.35);transition:opacity .2s,transform .15s,box-shadow .2s}
@@ -211,17 +318,30 @@ export default function LoginPage() {
         .ll-float{animation:floatImg 6s ease-in-out infinite}
 
         /* ── feature section responsive ── */
+        @media(max-width:1200px){
+          .ll-features-header{padding:32px 32px 20px}
+          .feat-grid{padding-left:32px!important;padding-right:32px!important}
+          .ll-journey{margin-left:32px;margin-right:32px}
+        }
         @media(max-width:1024px){
+          .ll-features-header{flex-direction:column;gap:8px}
+          .ll-features-intro{flex:initial;text-align:left;padding-top:0;max-width:650px}
           .feat-grid{flex-wrap:wrap!important}
           .feat-card{flex:0 0 calc(50% - 10px)!important;width:calc(50% - 10px)!important}
         }
         @media(max-width:640px){
+          .ll-features-header{padding:26px 20px 18px}
+          .ll-features-intro{font-size:15px}
+          .feat-grid{padding-left:20px!important;padding-right:20px!important}
           .feat-card{flex:0 0 100%!important;width:100%!important}
+          .ll-journey{margin:16px 20px 28px;padding:20px 0}
+          .ll-journey-title{font-size:clamp(20px,5vw,28px);gap:8px}
+          .ll-journey-separator{flex-basis:10px;width:10px;height:10px}
         }
       `}</style>
 
       {/* ══ NAVBAR ══ */}
-      <nav style={{
+      <nav className="ll-navbar" style={{
         position:'fixed',top:0,left:0,right:0,zIndex:300,height:64,
         background:'#EEF4FF',
         borderBottom:'1px solid rgba(180,210,255,.4)',boxShadow:'0 2px 12px rgba(37,99,235,.08)',
@@ -231,6 +351,7 @@ export default function LoginPage() {
           <span className="landing-logo-tile" aria-hidden="true" />
           <span style={{ fontFamily:"'Plus Jakarta Sans',sans-serif", fontWeight:800, fontSize:18, color:'#1e1b4b', letterSpacing:'.04em' }}>INTELLILEARN</span>
         </div>
+        <ThemeSwitch darkMode={darkMode} onToggle={toggleTheme} />
         <button className="nav-link active" onClick={()=>scrollTo(0)}>HOME</button>
         <button className="nav-link" onClick={()=>scrollTo(1)}>BLOGS</button>
         <button className="nav-link">ABOUT US</button>
@@ -257,7 +378,7 @@ export default function LoginPage() {
         {/* ════════════════════════════════
             (A) SLIDE 1 — HERO
         ════════════════════════════════ */}
-        <div className="ll-slide" style={{ background:'#EAF1FF',display:'flex',flexDirection:'column',padding:'72px 28px 28px',boxSizing:'border-box' }}>
+        <div className="ll-slide ll-hero-slide" style={{ background:'#EAF1FF',display:'flex',flexDirection:'column',padding:'72px 28px 28px',boxSizing:'border-box' }}>
           <div style={{ flex:1,position:'relative',overflow:'hidden',borderRadius:30,background:'linear-gradient(135deg,#1E44A8 0%,#2758CC 35%,#3D6EE0 65%,#5B7BE8 100%)' }}>
 
             {/* ── soft glow blobs top area ── */}
@@ -357,25 +478,29 @@ export default function LoginPage() {
         {/* ════════════════════════════════
             (B) SLIDE 2 — FEATURES
         ════════════════════════════════ */}
-        <div className="ll-slide" style={{ background:'var(--page-bg)',display:'flex',flexDirection:'column',paddingTop:64,boxSizing:'border-box',position:'relative',overflow:'hidden' }}>
-          {/* subtle blob top-right */}
-          <div style={{ position:'absolute',top:-100,right:-80,width:380,height:380,borderRadius:'50%',background:'rgba(37,99,235,.06)',pointerEvents:'none' }} />
+        <div className="ll-slide ll-features-slide" style={{ background:'var(--page-bg)',display:'flex',flexDirection:'column',paddingTop:64,boxSizing:'border-box',position:'relative',height:'100vh',overflowY:'auto',overflowX:'hidden' }}>
+          <div className="ll-ambient-orb ll-ambient-orb--feature-a" aria-hidden="true" />
+          <div className="ll-ambient-orb ll-ambient-orb--feature-b" aria-hidden="true" />
+          <div className="ll-ambient-ring ll-ambient-ring--one" aria-hidden="true" />
+          <div className="ll-ambient-ring ll-ambient-ring--two" aria-hidden="true" />
+          <div className="ll-ambient-dot ll-ambient-dot--one" aria-hidden="true" />
+          <div className="ll-ambient-dot ll-ambient-dot--two" aria-hidden="true" />
 
-          <div style={{ display:'flex',alignItems:'flex-start',justifyContent:'space-between',padding:'40px 48px 24px' }}>
-            <h1 className={activeSlide===1?'ll-up':''} style={{ fontSize:64,fontWeight:800,color:'var(--navy)',lineHeight:1.1,margin:0,letterSpacing:'-.03em' }}>
+          <div className="ll-features-header">
+            <h1 className={`ll-features-title ${activeSlide===1?'ll-up':''}`}>
               Smart Features.<br />Real Impact.
             </h1>
-            <p className={activeSlide===1?'ll-up ll-d1':''} style={{ flex:'0 0 320px',fontSize:17,color:'var(--muted)',lineHeight:1.75,margin:0,textAlign:'right',paddingTop:16,fontFamily:"'DM Sans',sans-serif" }}>
+            <p className={`ll-features-intro ${activeSlide===1?'ll-up ll-d1':''}`}>
               IntelliLearn integrates artificial intelligence to improve how students learn and how instructors teach.
             </p>
           </div>
 
           {/* cards row — fixed height, aligned */}
-          <div className={`feat-grid ${activeSlide===1?'ll-up ll-d2':''}`} style={{ display:'flex',gap:22,padding:'0 48px 48px',alignItems:'flex-start' }}>
+          <div className={`feat-grid ${activeSlide===1?'ll-up ll-d2':''}`} style={{ display:'flex',gap:22,padding:'0 48px 22px',alignItems:'flex-start' }}>
             {features.map((f,idx)=>(
               <div key={f.title} className="feat-card" style={{ animationDelay:`${idx*.06}s` }}>
                 {/* illustration panel — fixed height */}
-                <div style={{ background:'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)',height:190,borderRadius:'24px 24px 0 0',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0,position:'relative' }}>
+                <div className="ll-feature-image" style={{ background:'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)',height:190,borderRadius:'24px 24px 0 0',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0,position:'relative' }}>
                   <div style={{ position:'absolute',top:-20,right:-20,width:120,height:120,borderRadius:'50%',background:'rgba(59,130,246,.08)' }} />
                   <img src={f.img} alt={f.title} style={{ width:'85%',height:'85%',objectFit:'contain',position:'relative',zIndex:1 }} onError={e=>{e.target.style.opacity='0'}} />
                 </div>
@@ -390,21 +515,33 @@ export default function LoginPage() {
               </div>
             ))}
           </div>
+
+          <section className={`ll-journey ${activeSlide===1?'ll-up ll-d2':''}`} aria-label="How IntelliLearn works">
+            <h2 className="ll-journey-title" aria-label="Explore. Learn. Succeed.">
+              <span>Explore</span><span className="ll-journey-separator" aria-hidden="true" />
+              <span>Learn</span><span className="ll-journey-separator" aria-hidden="true" />
+              <span>Succeed</span>
+            </h2>
+            <button className="ll-journey-cta" onClick={() => { scrollTo(2); setAuthMode('signup'); }}>
+              GET STARTED
+            </button>
+          </section>
         </div>
 
         {/* ════════════════════════════════
             (C) SLIDE 3 — LOGIN / SIGNUP
         ════════════════════════════════ */}
-        <div className="ll-slide" style={{ display:'flex',alignItems:'stretch',paddingTop:64,boxSizing:'border-box',position:'relative',overflow:'hidden',background:'white' }}>
+        <div className="ll-slide ll-auth-slide" style={{ display:'flex',alignItems:'stretch',paddingTop:64,boxSizing:'border-box',position:'relative',overflow:'hidden',background:'white' }}>
 
           {/* ── LEFT — form panel (white -> very light blue) ── */}
-          <div className={activeSlide===2?'ll-up':''} style={{ flex:'0 0 50%',display:'flex',alignItems:'center',justifyContent:'center',padding:'32px 52px',boxSizing:'border-box',background:'linear-gradient(160deg,#ffffff 0%,#f0f6ff 100%)',position:'relative',zIndex:2 }}>
+          <div className={`ll-auth-form-side ${activeSlide===2?'ll-up':''}`} style={{ flex:'0 0 50%',display:'flex',alignItems:'center',justifyContent:'center',padding:'32px 52px',boxSizing:'border-box',background:'linear-gradient(160deg,#ffffff 0%,#f0f6ff 100%)',position:'relative',zIndex:2 }}>
+            <div className="ll-ambient-orb ll-ambient-orb--form" aria-hidden="true" />
             {/* dot grid top-left of form side */}
             {Array.from({length:9},(_,i)=>(
               <div key={'fl'+i} style={{ position:'absolute',left:20+(i%3)*20,top:72+Math.floor(i/3)*20,width:5,height:5,borderRadius:'50%',background:'rgba(37,99,235,.15)',pointerEvents:'none' }} />
             ))}
 
-            <div style={{ width:'100%',maxWidth:390 }}>
+            <div style={{ width:'100%',maxWidth:390,position:'relative',zIndex:1 }}>
               {authMode==='login' ? (
                 <>
                   <div style={{ width:36,height:4,background:'var(--blue-600)',borderRadius:2,marginBottom:18 }} />
@@ -413,7 +550,7 @@ export default function LoginPage() {
 
                   {/* Unverified email warning */}
                   {unverifiedEmail ? (
-                    <div style={{ background:'#FFF7ED',border:'1px solid #FED7AA',borderRadius:12,padding:'16px 18px',marginBottom:16 }}>
+                    <div className="ll-auth-alert" style={{ background:'#FFF7ED',border:'1px solid #FED7AA',borderRadius:12,padding:'16px 18px',marginBottom:16 }}>
                       <p style={{ fontSize:14,fontWeight:700,color:'#92400E',margin:'0 0 6px' }}>📧 Email not verified</p>
                       <p style={{ fontSize:13,color:'#78350f',margin:'0 0 12px',lineHeight:1.5 }}>
                         Please verify <strong>{unverifiedEmail}</strong> before logging in. Check your inbox for the verification link.
@@ -432,7 +569,7 @@ export default function LoginPage() {
                       </button>
                     </div>
                   ) : (
-                    loginError && <div style={{ background:'#FEF2F2',color:'#DC2626',fontSize:13,padding:'10px 14px',borderRadius:10,marginBottom:16,border:'1px solid #FECACA' }}>{loginError}</div>
+                    loginError && <div className="ll-auth-alert" style={{ background:'#FEF2F2',color:'#DC2626',fontSize:13,padding:'10px 14px',borderRadius:10,marginBottom:16,border:'1px solid #FECACA' }}>{loginError}</div>
                   )}
                   <form onSubmit={handleLogin} style={{ display:adminChallenge ? 'none' : 'flex',flexDirection:'column',gap:16 }}>
                     <div>
@@ -464,10 +601,30 @@ export default function LoginPage() {
                   </form>
                   {adminChallenge && <form onSubmit={handleAdminCode} style={{ display:'flex', flexDirection:'column', gap:14 }}>
                     <p style={{ color:'#475569', fontSize:14, margin:0 }}>Enter the six-digit code sent to the administrator email address. The code expires in five minutes.</p>
-                    <label style={{ display:'block', fontSize:13, fontWeight:600, color:'var(--navy)' }}>Verification code
-                      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={adminCode} onChange={e => setAdminCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="ll-inp" style={{ marginTop:7, letterSpacing:'.3em' }} />
-                    </label>
-                    <button type="submit" disabled={loginLoading || adminCode.length !== 6} className="ll-btn">{loginLoading ? 'Verifying…' : 'Verify and log in'}</button>
+                    <fieldset style={{ border:0, padding:0, margin:0, minWidth:0 }}>
+                      <legend style={{ padding:0, marginBottom:8, fontSize:13, fontWeight:600, color:'var(--navy)' }}>Verification code</legend>
+                      <div role="group" aria-label="Six-digit verification code" style={{ display:'grid', gridTemplateColumns:'repeat(6, minmax(0, 1fr))', gap:10 }} onPaste={event => handleAdminCodePaste(event)}>
+                        {Array.from({ length:6 }, (_, index) => (
+                          <input
+                            key={index}
+                            ref={element => { adminCodeInputs.current[index] = element; }}
+                            aria-label={`Digit ${index + 1} of 6`}
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                            maxLength={6}
+                            required={index === 0}
+                            value={adminCode[index] || ''}
+                            onChange={event => updateAdminCode(index, event.target.value)}
+                            onKeyDown={event => handleAdminCodeKeyDown(event, index)}
+                            onPaste={event => handleAdminCodePaste(event, index)}
+                            disabled={loginLoading}
+                            className="ll-otp-digit"
+                          />
+                        ))}
+                      </div>
+                    </fieldset>
+                    <button type="submit" disabled={loginLoading || !/^\d{6}$/.test(adminCode)} className="ll-btn">{loginLoading ? 'Verifying…' : 'Verify and log in'}</button>
                     <button type="button" onClick={() => { setAdminChallenge(''); setAdminCode(''); setLoginError(''); }} style={{ background:'none', border:0, color:'#2563EB', cursor:'pointer' }}>Use a different account</button>
                   </form>}
                   
@@ -554,7 +711,7 @@ export default function LoginPage() {
                     </div>
                   ) : (
                     <>
-                      {regErrors.general && <div style={{ background:'#FEF2F2',color:'#DC2626',fontSize:13,padding:'10px 14px',borderRadius:10,marginBottom:12,border:'1px solid #FECACA' }}>{regErrors.general[0]}</div>}
+                      {regErrors.general && <div className="ll-auth-alert" style={{ background:'#FEF2F2',color:'#DC2626',fontSize:13,padding:'10px 14px',borderRadius:10,marginBottom:12,border:'1px solid #FECACA' }}>{regErrors.general[0]}</div>}
                       <form onSubmit={handleRegister} style={{ display:'flex',flexDirection:'column',gap:12 }}>
                         <div style={{ display:'grid',gridTemplateColumns:'1fr 1fr',gap:10 }}>
                           <div>
@@ -606,14 +763,14 @@ export default function LoginPage() {
           </div>
 
           {/* ── RIGHT — decorative panel ── */}
-          <div className={activeSlide===2?'ll-up ll-d1':''} style={{ flex:'0 0 50%',position:'relative',overflow:'hidden',background:'linear-gradient(145deg,#dbeafe 0%,#eff6ff 50%,#e8f4ff 100%)',display:'flex',flexDirection:'column',justifyContent:'center',padding:'40px 56px',boxSizing:'border-box',zIndex:1 }}>
+          <div className={`ll-auth-info-side ${activeSlide===2?'ll-up ll-d1':''}`} style={{ flex:'0 0 50%',position:'relative',overflow:'hidden',background:'linear-gradient(145deg,#dbeafe 0%,#eff6ff 50%,#e8f4ff 100%)',display:'flex',flexDirection:'column',justifyContent:'center',padding:'40px 56px',boxSizing:'border-box',zIndex:1 }}>
 
             {/* background organic blobs */}
-            <div style={{ position:'absolute',top:-100,right:-80,width:500,height:500,borderRadius:'50%',background:'rgba(191,219,254,.55)',pointerEvents:'none' }} />
-            <div style={{ position:'absolute',top:'25%',right:-30,width:340,height:340,borderRadius:'50%',background:'rgba(219,234,254,.6)',pointerEvents:'none' }} />
-            <div style={{ position:'absolute',bottom:-80,right:40,width:260,height:260,borderRadius:'50%',background:'rgba(147,197,253,.35)',pointerEvents:'none' }} />
+            <div className="ll-auth-blob" aria-hidden="true" style={{ position:'absolute',top:-100,right:-80,width:500,height:500,borderRadius:'50%',background:'var(--auth-blob-one)',pointerEvents:'none' }} />
+            <div className="ll-auth-blob ll-auth-blob--two" aria-hidden="true" style={{ position:'absolute',top:'25%',right:-30,width:340,height:340,borderRadius:'50%',background:'var(--auth-blob-two)',pointerEvents:'none' }} />
+            <div className="ll-auth-blob ll-auth-blob--three" aria-hidden="true" style={{ position:'absolute',bottom:-80,right:40,width:260,height:260,borderRadius:'50%',background:'var(--auth-blob-three)',pointerEvents:'none' }} />
             {/* small accent circle mid-right */}
-            <div style={{ position:'absolute',top:'52%',right:'18%',width:55,height:55,borderRadius:'50%',background:'rgba(147,197,253,.4)',pointerEvents:'none' }} />
+            <div className="ll-auth-blob ll-auth-blob--four" aria-hidden="true" style={{ position:'absolute',top:'52%',right:'18%',width:55,height:55,borderRadius:'50%',background:'var(--auth-blob-four)',pointerEvents:'none' }} />
 
             {/* sparkles */}
             <svg style={{ position:'absolute',top:'36%',right:'30%',pointerEvents:'none' }} width="16" height="16" viewBox="0 0 26 26"><path d="M13 0 L14.3 11.7 L26 13 L14.3 14.3 L13 26 L11.7 14.3 L0 13 L11.7 11.7 Z" fill="#3b82f6" opacity=".55"/></svg>

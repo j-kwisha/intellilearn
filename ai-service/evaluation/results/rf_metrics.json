@@ -1,0 +1,18 @@
+{
+  "dataset": "original_20_records.csv",
+  "record_count": 20,
+  "not_at_risk_count": 10,
+  "at_risk_count": 10,
+  "evaluation_method": "5-fold stratified cross-validation",
+  "random_state": 42,
+  "trees": 100,
+  "true_negative": 10,
+  "false_positive": 0,
+  "false_negative": 0,
+  "true_positive": 10,
+  "accuracy": 1.0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1_score": 1.0,
+  "specificity": 1.0
+}

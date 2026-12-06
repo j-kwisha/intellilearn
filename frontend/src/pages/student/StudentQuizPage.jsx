@@ -1,9 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import AssessmentSchedule from '../../components/AssessmentSchedule';
 import { canViewSubmissionScore } from '../../services/submissionResults';
 import { useNavigationGuard } from '../../context/NavigationGuardContextStore';
+import { getAuthSession } from '../../services/authSession.js';
+import { orderedChoices } from '../../services/choiceOrder.js';
+import IndividualActivityAssessment from './IndividualActivityAssessment';
 
 export default function StudentQuizPage() {
   const { courseId, assessmentId } = useParams();
@@ -19,12 +22,40 @@ export default function StudentQuizPage() {
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [saveState, setSaveState] = useState('saved');
   const [lowDataMode, setLowDataMode] = useState(() => localStorage.getItem('intellilearn-low-data') === 'true');
+  const [timerWarningOpen, setTimerWarningOpen] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const lastSyncedAnswers = useRef({});
+  const timerWarningShown = useRef(false);
+  const timerExpired = useRef(false);
+
+  const startedAt = submission?.started_at ? Date.parse(submission.started_at) : NaN;
+  const timeLimitSeconds = Number(assessment?.time_limit_minutes) * 60;
+  const remainingSeconds = Number.isFinite(startedAt) && timeLimitSeconds > 0
+    ? Math.max(0, Math.ceil((startedAt + timeLimitSeconds * 1000 - currentTime) / 1000))
+    : null;
+
+  const lockAttempt = useCallback(() => api.post(`/courses/${courseId}/assessments/${assessmentId}/lock`, {
+    submission_id: submission.id,
+    answers: Object.entries(answers).map(([question_id, answer_text]) => ({ question_id: Number(question_id), answer_text })),
+  }), [courseId, assessmentId, submission, answers]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    timerWarningShown.current = false;
+    timerExpired.current = false;
+    setTimerWarningOpen(false);
+  }, [submission?.id]);
+
+  useEffect(() => {
+    if (remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 60 && !timerWarningShown.current) {
+      timerWarningShown.current = true;
+      setTimerWarningOpen(true);
+    }
+  }, [remainingSeconds]);
 
   useEffect(() => {
     api.get(`/courses/${courseId}/assessments/${assessmentId}`)
@@ -40,17 +71,19 @@ export default function StudentQuizPage() {
     // Browser close / tab refresh
     const handleBeforeUnload = (e) => {
       e.preventDefault();
-      e.returnValue = 'You have an assessment in progress. If you leave now, your answers will be saved but you may not be able to retake this assessment.';
+      e.returnValue = 'Leaving will lock this attempt. Your instructor will need to unlock access before you can continue.';
       return e.returnValue;
     };
 
     // Browser back button — push a dummy state so back button triggers popstate
     window.history.pushState(null, '', window.location.href);
-    const handlePopState = () => {
+    const handlePopState = async () => {
       const confirmed = window.confirm(
         'Leave Assessment?\n\nYour current answers have been saved, but you will not be able to retake this assessment once you leave — unless the instructor allows multiple attempts.\n\nClick "Cancel" to stay, or "OK" to leave.'
       );
       if (confirmed) {
+        try { await lockAttempt(); }
+        catch (lockError) { setError(lockError.response?.data?.message || 'Could not lock your attempt. Please try again.'); return; }
         navigate(`/student/courses/${courseId}`);
       } else {
         // Re-push state so back button can be intercepted again
@@ -65,20 +98,36 @@ export default function StudentQuizPage() {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('popstate', handlePopState);
     };
-  }, [submission, result, courseId, navigate]);
+  }, [submission, result, courseId, navigate, lockAttempt]);
 
   // Register nav guard so sidebar/menu links also trigger warning
   useEffect(() => {
     if (submission && !result) {
       registerGuard(() => ({
         blocked: true,
+        onProceed: lockAttempt,
         message: 'Leave Assessment?\n\nYour current answers have been saved, but you will not be able to retake this assessment once you leave — unless the instructor allows multiple attempts.\n\nClick "Cancel" to stay, or "OK" to leave.',
       }));
     } else {
       clearGuard();
     }
     return () => clearGuard();
-  }, [submission, result, registerGuard, clearGuard]);
+  }, [submission, result, lockAttempt, registerGuard, clearGuard]);
+
+  useEffect(() => {
+    if (!submission || result) return;
+    const lockOnPageHide = () => {
+      const token = getAuthSession().snapshot().token;
+      const baseURL = api.defaults.baseURL.replace(/\/$/, '');
+      fetch(`${baseURL}/courses/${courseId}/assessments/${assessmentId}/lock`, {
+        method: 'POST', keepalive: true,
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submission_id: submission.id, answers: Object.entries(answers).map(([question_id, answer_text]) => ({ question_id: Number(question_id), answer_text })) }),
+      }).catch(() => {});
+    };
+    window.addEventListener('pagehide', lockOnPageHide);
+    return () => window.removeEventListener('pagehide', lockOnPageHide);
+  }, [submission, result, answers, courseId, assessmentId]);
 
   const startQuiz = async () => {
     try {
@@ -95,8 +144,10 @@ export default function StudentQuizPage() {
         const order = new Map(res.data.submission.question_order.map((id, idx) => [Number(id), idx]));
         setAssessment(current => ({ ...current, questions: [...(current?.questions || [])].sort((a, b) => (order.get(a.id) ?? 9999) - (order.get(b.id) ?? 9999)) }));
       }
+      return true;
     } catch (err) {
       setError(err.response?.data?.message || 'Could not start assessment.');
+      return false;
     }
   };
 
@@ -143,13 +194,16 @@ export default function StudentQuizPage() {
     return () => window.removeEventListener('online', retrySave);
   }, [submission, result, answers, courseId, assessmentId]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
+    if (submitting) return;
     setSubmitting(true);
     setError('');
 
-    const answerArray = Object.entries(answers).map(([questionId, answerText]) => ({
-      question_id: parseInt(questionId),
-      answer_text: answerText,
+    // Include blank responses too: timed submissions must work even if a student
+    // has not answered any questions or has left some unfinished.
+    const answerArray = (assessment?.questions || []).map(question => ({
+      question_id: Number(question.id),
+      answer_text: answers[question.id] ?? '',
     }));
 
     try {
@@ -164,7 +218,14 @@ export default function StudentQuizPage() {
     } finally {
       setSubmitting(false);
     }
-  };
+  }, [answers, assessment?.questions, assessmentId, courseId, submission, submitting]);
+
+  useEffect(() => {
+    if (remainingSeconds !== 0 || !submission || result || submitting || timerExpired.current) return;
+    timerExpired.current = true;
+    setTimerWarningOpen(false);
+    handleSubmit();
+  }, [remainingSeconds, submission, result, submitting, handleSubmit]);
 
   if (loading) {
     return <div className="flex items-center justify-center h-64">
@@ -173,6 +234,11 @@ export default function StudentQuizPage() {
   }
 
   if (!assessment) return <p className="text-slate-500">Assessment not found.</p>;
+
+  if (assessment.type === 'individual_activity' && assessment.file_path) {
+    return <IndividualActivityAssessment courseId={courseId} assessment={assessment} submission={submission}
+      result={result} setResult={setResult} startActivity={startQuiz} error={error} setError={setError} navigate={navigate} />;
+  }
 
   // Paper-based assessment — just show the file viewer
   if (assessment.type === 'paper_based') {
@@ -405,13 +471,37 @@ export default function StudentQuizPage() {
   // Show questions
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      {remainingSeconds !== null && (
+        <div className="sticky top-20 z-30 -mb-2 flex justify-end pointer-events-none">
+          <div className={`pointer-events-auto rounded-xl border px-4 py-2 shadow-lg ${remainingSeconds <= 60
+            ? 'bg-red-50 border-red-300 text-red-800'
+            : 'bg-white border-indigo-200 text-slate-800'}`} aria-live="polite">
+            <span className="text-xs font-medium mr-2">Time remaining</span>
+            <span className="font-mono font-bold tabular-nums">{formatRemainingTime(remainingSeconds)}</span>
+          </div>
+        </div>
+      )}
+
+      {timerWarningOpen && remainingSeconds !== null && remainingSeconds > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="assessment-time-warning-title">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="assessment-time-warning-title" className="text-lg font-bold text-amber-700">One minute remaining</h2>
+            <p className="mt-2 text-sm text-slate-600">Your assessment will be submitted automatically when the timer reaches zero.</p>
+            <p className="mt-3 font-mono text-2xl font-bold text-slate-900">{formatRemainingTime(remainingSeconds)}</p>
+            <button type="button" onClick={() => setTimerWarningOpen(false)} className="mt-5 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+              Continue assessment
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Warning banner */}
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
         <span className="text-amber-600 text-xl flex-shrink-0">⚠️</span>
         <div>
           <p className="text-sm font-semibold text-amber-800">Assessment in Progress</p>
           <p className="text-xs text-amber-700 mt-1">
-            If you leave this page, your current answers will be saved but you may not be able to continue this attempt. Make sure to submit your answers before leaving.
+            If you leave this page, your saved attempt will lock. Your instructor must unlock it for you before you can continue.
           </p>
         </div>
       </div>
@@ -421,7 +511,6 @@ export default function StudentQuizPage() {
         <p className="text-sm text-slate-500 mt-1">
           Answer all questions, then click Submit.
         </p>
-        <AssessmentSchedule assessment={assessment} />
         <button type="button" onClick={() => setLowDataMode(previous => { const next = !previous; localStorage.setItem('intellilearn-low-data', String(next)); return next; })} className="mt-3 text-xs px-3 py-1.5 rounded-full border border-indigo-200 text-indigo-700">
           Low-data mode: {lowDataMode ? 'On' : 'Off'}
         </button>
@@ -447,9 +536,9 @@ export default function StudentQuizPage() {
           <div className="mt-4">
             {(q.type === 'multiple_choice' || q.type === 'true_false') && q.options ? (
               <div className="space-y-2">
-                {Object.values(q.options).map((option) => (
+                {orderedChoices(q, submission?.id, assessment.shuffle_choices).map((option, optionIndex) => (
                   <label
-                    key={option}
+                    key={`${optionIndex}:${option}`}
                     className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors
                       ${answers[q.id] === option
                         ? 'border-indigo-300 bg-indigo-50'
@@ -548,7 +637,7 @@ export default function StudentQuizPage() {
       ))}
 
       <button
-        onClick={handleSubmit}
+        onClick={() => setConfirmSubmitOpen(true)}
         disabled={submitting}
         className="w-full bg-indigo-600 text-white py-3 rounded-xl text-sm font-semibold
           hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2
@@ -556,11 +645,30 @@ export default function StudentQuizPage() {
       >
         {submitting ? 'Submitting...' : 'Submit Answers'}
       </button>
+      {confirmSubmitOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-submit-title">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="confirm-submit-title" className="text-lg font-bold text-slate-900">Submit your answers now?</h2>
+            <p className="mt-2 text-sm text-slate-600">Submitting ends this attempt. {assessment?.max_attempts === 1 ? 'This assessment allows one attempt. To try again, ask your instructor to unlock access for you.' : 'You may have attempts remaining according to the assessment settings.'}</p>
+            {assessment?.questions?.filter(question => !String(answers[question.id] || '').trim()).length > 0 && <p className="mt-2 text-sm font-semibold text-amber-700">You still have {assessment.questions.filter(question => !String(answers[question.id] || '').trim()).length} unanswered question(s).</p>}
+            <div className="mt-5 flex justify-end gap-3">
+              <button type="button" onClick={() => setConfirmSubmitOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Continue answering</button>
+              <button type="button" disabled={submitting} onClick={() => { setConfirmSubmitOpen(false); handleSubmit(); }} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{submitting ? 'Submitting…' : 'Yes, submit now'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 // ── AI Feedback Panel ──────────────────────────────────────────
+function formatRemainingTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remaining = seconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(remaining).padStart(2, '0')}`;
+}
+
 function AiFeedbackPanel({ submissionId }) {
   const [feedback, setFeedback] = useState(null);
   const [loading, setLoading] = useState(true);

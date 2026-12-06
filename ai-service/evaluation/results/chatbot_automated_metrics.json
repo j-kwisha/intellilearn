@@ -1,0 +1,15 @@
+{
+  "test_count": 20,
+  "model_configured_in_application": "qwen/qwen3.8-27b",
+  "true_negative": 4,
+  "false_positive": 0,
+  "false_negative": 0,
+  "true_positive": 16,
+  "scope_accuracy": 1.0,
+  "scope_precision": 1.0,
+  "scope_recall": 1.0,
+  "scope_f1_score": 1.0,
+  "automated_behavior_pass_count": 20,
+  "mean_latency_seconds": 1.8859500000000005,
+  "note": "Human correctness, relevance, and grounding ratings remain pending in chatbot_live_results.csv."
+}

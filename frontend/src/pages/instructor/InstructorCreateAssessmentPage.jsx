@@ -5,6 +5,11 @@ import { assessmentPublication, toApiDate } from '../../services/assessmentDates
 import EssayQuestionFields from '../../components/EssayQuestionFields';
 import { rubricError } from '../../services/rubric';
 import PdfQuizImport from '../../components/PdfQuizImport';
+import TestBankBuilder from '../../components/TestBankBuilder';
+
+const formatRetryTime = (seconds) => seconds >= 3600
+  ? `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`
+  : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export default function InstructorCreateAssessmentPage() {
   const { courseId } = useParams();
@@ -19,22 +24,32 @@ export default function InstructorCreateAssessmentPage() {
     title: '', description: '', lesson_id: '', type: 'quiz', topic: '',
     time_limit_minutes: '', max_attempts: 1, is_published: false,
     available_from: '', due_date: '', score_visibility: 'immediate', assessment_stage: 'regular',
-    passing_score: '', allow_late_submissions: false, shuffle_questions: false,
+    passing_score: '', allow_late_submissions: false, shuffle_questions: false, shuffle_choices: false,
   });
-  const [addToCalendar, setAddToCalendar] = useState(false);
+  const [activityFile, setActivityFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [finishing, setFinishing] = useState(false);
-  const publishOnCompletion = assessmentPublication(form);
+  const isIndividualActivity = form.type === 'individual_activity';
+  const publishOnCompletion = isIndividualActivity || assessmentPublication(form);
 
   // Questions
   const [questions, setQuestions] = useState([newQuestion()]);
   const [qSaving, setQSaving] = useState(false);
   const [qError, setQError] = useState('');
   const [savedQuestions, setSavedQuestions] = useState([]);
+  const [deletingQuestionId, setDeletingQuestionId] = useState(null);
+  const [savedQuestionError, setSavedQuestionError] = useState('');
   const [quizDraftLoading, setQuizDraftLoading] = useState(false);
   const [quizDraftError, setQuizDraftError] = useState('');
   const [quizDraftCount, setQuizDraftCount] = useState(5);
+  const [quizDraftRetrySeconds, setQuizDraftRetrySeconds] = useState(0);
+  const [quizDraftRetryUntil, setQuizDraftRetryUntil] = useState(0);
+  const [quizDraftRetryEstimated, setQuizDraftRetryEstimated] = useState(true);
+  const [showQuestionBank, setShowQuestionBank] = useState(false);
+  const [questionBankMessage, setQuestionBankMessage] = useState('');
+  const [lessonSourceSaving, setLessonSourceSaving] = useState(false);
+  const [lessonLoadError, setLessonLoadError] = useState('');
 
   const [pdfImport, setPdfImport] = useState(null);
   const [pdfImportPending, setPdfImportPending] = useState(false);
@@ -43,10 +58,37 @@ export default function InstructorCreateAssessmentPage() {
   // Lessons list for essay reference picker
   const [lessons, setLessons] = useState([]);
   useEffect(() => {
+    setLessonLoadError('');
     api.get(`/courses/${courseId}/lessons`)
-      .then(res => setLessons(res.data.lessons || []))
-      .catch(() => {});
+      .then(res => setLessons(Array.isArray(res.data.lessons) ? res.data.lessons : []))
+      .catch(err => setLessonLoadError(err.response?.data?.message || 'Could not load lessons for this course.'));
   }, [courseId]);
+
+  const handleLessonSourceChange = async (lessonId) => {
+    const previousLessonId = form.lesson_id;
+    setForm(previous => ({ ...previous, lesson_id: lessonId }));
+    setQuizDraftError('');
+    if (!assessmentId) return;
+    setLessonSourceSaving(true);
+    try {
+      await api.put(`/courses/${courseId}/assessments/${assessmentId}`, { lesson_id: lessonId || null });
+    } catch (err) {
+      setForm(previous => ({ ...previous, lesson_id: previousLessonId }));
+      setQuizDraftError(err.response?.data?.message || 'Could not save the lesson link. Please try again.');
+    } finally {
+      setLessonSourceSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!quizDraftRetryUntil) return undefined;
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((quizDraftRetryUntil - Date.now()) / 1000));
+      setQuizDraftRetrySeconds(remaining);
+      if (remaining === 0) setQuizDraftRetryUntil(0);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [quizDraftRetryUntil]);
 
   function newQuestion() {
     return { 
@@ -66,6 +108,8 @@ export default function InstructorCreateAssessmentPage() {
     if (!form.type) return 'Please select an assessment type.';
     if (!form.max_attempts || parseInt(form.max_attempts) < 1) return 'Max attempts must be at least 1.';
     if (!form.score_visibility) return 'Please select a score visibility option.';
+    if (isIndividualActivity && !activityFile) return 'Upload a PDF, DOCX, or PowerPoint file for this activity.';
+    if (isIndividualActivity && activityFile && activityFile.size > 50 * 1024 * 1024) return 'The activity file must be 50 MB or smaller.';
     return null;
   };
 
@@ -79,7 +123,20 @@ export default function InstructorCreateAssessmentPage() {
       const data = { ...form };
       // Paper-based now describes the source: students take the imported quiz online.
       if (data.type === 'paper_based') data.type = 'quiz';
+      if (data.type === 'individual_activity') {
+        data.lesson_id = null;
+        data.topic = null;
+        delete data.time_limit_minutes;
+        data.max_attempts = 1;
+        data.assessment_stage = 'regular';
+        data.passing_score = null;
+        data.allow_late_submissions = false;
+        data.shuffle_questions = false;
+        data.shuffle_choices = false;
+        data.score_visibility = 'immediate';
+      }
       if (!data.time_limit_minutes) delete data.time_limit_minutes;
+      data.passing_score = data.passing_score === '' ? null : Number(data.passing_score);
       data.available_from = toApiDate(data.available_from);
       data.due_date = toApiDate(data.due_date, true);
       data.lesson_id = data.lesson_id || null;
@@ -97,20 +154,18 @@ export default function InstructorCreateAssessmentPage() {
         setAssessmentId(created.id);
       }
       setAssessmentTitle(created.title);
-
-      if (!assessmentId && addToCalendar && form.due_date) {
-        await api.post(`/courses/${courseId}/calendar`, {
-          title: `📝 ${created.title}`,
-          event_type: form.type === 'long_exam' ? 'exam' : 'quiz',
-          start_date: data.due_date,
-          description: `${data.type.replace(/_/g, ' ')}`,
-          color: form.type === 'long_exam' ? '#ef4444' : '#f59e0b',
-        });
+      if (isIndividualActivity) {
+        const upload = new FormData();
+        upload.append('file', activityFile);
+        await api.post(`/courses/${courseId}/assessments/${created.id}/upload-file`, upload);
+        await api.put(`/courses/${courseId}/assessments/${created.id}`, { is_published: true });
+        navigate(`/instructor/courses/${courseId}`);
+        return;
       }
 
       setStep(form.type === 'paper_based' && !pdfImport ? 'import_pdf' : 'questions');
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save assessment.');
+      setError(err.response?.data?.message || (isIndividualActivity ? 'Could not save the activity file. The activity remains a draft; retry to finish.' : 'Failed to save assessment.'));
     } finally {
       setSaving(false);
     }
@@ -140,8 +195,21 @@ export default function InstructorCreateAssessmentPage() {
       });
       setQuestions((response.data.questions || []).map(question => ({ ...newQuestion(), ...question })));
       setQError('Review and edit this AI-generated draft before saving it.');
+      setQuizDraftRetryUntil(0);
+      setQuizDraftRetrySeconds(0);
     } catch (err) {
-      setQuizDraftError(err.response?.data?.message || 'Could not generate a question draft from this lesson.');
+      const status = err.response?.status;
+      const suppliedWait = Number(err.response?.data?.retry_after_seconds ?? err.response?.headers?.['retry-after']);
+      const retryAfter = Number.isFinite(suppliedWait) && suppliedWait > 0
+        ? Math.ceil(suppliedWait) : (status === 429 || status === 503 ? 60 : 0);
+      if (retryAfter > 0) {
+        setQuizDraftRetrySeconds(retryAfter);
+        setQuizDraftRetryUntil(Date.now() + retryAfter * 1000);
+        setQuizDraftRetryEstimated(err.response?.data?.retry_estimated !== false);
+      }
+      setQuizDraftError(err.response?.data?.message || (status === 429 || status === 503
+        ? 'The AI provider is busy or has reached a temporary request limit. Wait before trying again.'
+        : 'Could not generate a question draft from this lesson.'));
     } finally {
       setQuizDraftLoading(false);
     }
@@ -197,6 +265,21 @@ export default function InstructorCreateAssessmentPage() {
 
   const addQuestion = () => setQuestions(prev => [...prev, newQuestion()]);
   const removeQuestion = (idx) => { if (questions.length > 1) setQuestions(prev => prev.filter((_, i) => i !== idx)); };
+
+  const deleteSavedQuestion = async (question) => {
+    if (deletingQuestionId !== null || qSaving) return;
+    if (!window.confirm('Delete this saved question?')) return;
+    setDeletingQuestionId(question.id);
+    setSavedQuestionError('');
+    try {
+      await api.delete(`/courses/${courseId}/assessments/${assessmentId}/questions/${question.id}`);
+      setSavedQuestions(previous => previous.filter(saved => saved.id !== question.id));
+    } catch (err) {
+      setSavedQuestionError(err.response?.data?.message || 'Could not delete the saved question. Please try again.');
+    } finally {
+      setDeletingQuestionId(null);
+    }
+  };
 
   const handleSaveQuestions = async () => {
     if (qSaving) return;
@@ -394,7 +477,7 @@ export default function InstructorCreateAssessmentPage() {
                 onChange={e => setForm({ ...form, title: e.target.value })}
               />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: isIndividualActivity ? '1fr' : '1fr 1fr', gap: 16 }}>
               <div>
                 <label style={S.label}>Type *</label>
                 <select style={{ ...S.input, background: 'white' }} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
@@ -404,16 +487,22 @@ export default function InstructorCreateAssessmentPage() {
                   <option value="paper_based">📄 Paper-Based (Import quiz from PDF)</option>
                 </select>
               </div>
-              <div>
+              {!isIndividualActivity && <div>
                 <label style={S.label}>Topic Tag</label>
                 <input style={S.input} type="text" placeholder="e.g. html_basics" value={form.topic}
                   onChange={e => setForm({ ...form, topic: e.target.value })} />
-              </div>
+              </div>}
             </div>
 
             <label style={S.label}>Instructions / description
               <textarea style={S.input} rows={3} value={form.description} onChange={e => setForm({...form, description:e.target.value})} />
             </label>
+            {isIndividualActivity && <label style={S.label}>Activity file (PDF, DOC, DOCX, PPT, or PPTX) *
+              <input style={S.input} type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" required
+                onChange={event => setActivityFile(event.target.files?.[0] || null)} />
+              <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b', marginTop: 5 }}>Students can preview and download this file, then upload their completed work. Maximum 50 MB.</span>
+            </label>}
+            <div style={{ display: isIndividualActivity ? 'none' : 'contents' }}>
             <label style={S.label}>Linked lesson
               <select style={S.input} value={form.lesson_id} onChange={e => setForm({...form, lesson_id:e.target.value})}>
                 <option value="">No linked lesson</option>
@@ -437,6 +526,10 @@ export default function InstructorCreateAssessmentPage() {
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
               <input type="checkbox" checked={form.shuffle_questions} onChange={e => setForm({ ...form, shuffle_questions: e.target.checked })} />
               <span style={{ fontSize: '0.9rem', color: '#334155' }}>Randomize question order for each student attempt</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+              <input type="checkbox" checked={form.shuffle_choices} onChange={e => setForm({ ...form, shuffle_choices: e.target.checked })} />
+              <span style={{ fontSize: '0.9rem', color: '#334155' }}>Randomize multiple-choice answer order for each student attempt</span>
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
               <input type="checkbox" checked={form.allow_late_submissions} onChange={e => setForm({ ...form, allow_late_submissions: e.target.checked })} />
@@ -504,6 +597,8 @@ export default function InstructorCreateAssessmentPage() {
               </div>
             </div>
 
+            </div>
+
             {/* Scheduling */}
             <div style={{ border: '1.5px solid #e2e8f0', borderRadius: 12, padding: 20, background: '#f8fafc' }}>
               <p style={{ fontSize: '0.9rem', fontWeight: 700, color: '#334155', marginBottom: 14, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
@@ -523,20 +618,11 @@ export default function InstructorCreateAssessmentPage() {
                   <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 4 }}>Deadline for submissions.</p>
                 </div>
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', marginTop: 14 }}>
-                <input type="checkbox" checked={addToCalendar} onChange={e => setAddToCalendar(e.target.checked)}
-                  style={{ width: 16, height: 16, accentColor: '#0d9488' }} />
-                <span style={{ fontSize: '0.875rem', color: '#334155', fontWeight: 500 }}>
-                  Add due date to students' calendar
-                </span>
-              </label>
-              {addToCalendar && !form.due_date && (
-                <p style={{ fontSize: '0.78rem', color: '#f59e0b', marginTop: 6 }}>⚠ Set a due date above to add it to the calendar.</p>
-              )}
+              <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 14 }}>Scheduled assessments appear in students' calendars automatically.</p>
             </div>
             <div style={{ display: 'flex', gap: 12, paddingTop: 8 }}>
               <button type="submit" disabled={saving} style={{ ...S.btn, opacity: saving ? 0.7 : 1 }}>
-                {saving ? 'Saving...' : assessmentId ? 'Save Changes →' : 'Create & Add Questions →'}
+                {saving ? 'Saving...' : isIndividualActivity ? 'Create Activity' : assessmentId ? 'Save Changes →' : 'Create & Add Questions →'}
               </button>
               <button type="button" onClick={() => navigate(`/instructor/courses/${courseId}`)} style={S.btnGhost}>Cancel</button>
             </div>
@@ -547,13 +633,41 @@ export default function InstructorCreateAssessmentPage() {
       {/* STEP 2: Questions */}
       {step === 'questions' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap', padding: 14, border: '1px solid #cbd5e1', borderRadius: 10, background: '#f8fafc' }}>
-            <div style={{ flex: 1, minWidth: 220 }}><strong>Draft questions from lesson</strong><p style={{ margin: '4px 0 0', fontSize: 12, color: '#64748b' }}>AI uses readable lesson files. Review every question and answer before saving.</p></div>
-            <label style={{ fontSize: 12 }}>Questions <input type="number" min="1" max="20" value={quizDraftCount} onChange={e => setQuizDraftCount(e.target.value)} style={{ ...S.input, width: 72, display: 'inline-block', marginLeft: 6 }} /></label>
-            <button type="button" onClick={generateQuizDraft} disabled={quizDraftLoading || !form.lesson_id || !assessmentId} style={S.btn}>{quizDraftLoading ? 'Generating…' : 'Generate Draft from Lesson'}</button>
-            {!form.lesson_id && <span style={{ fontSize: 12, color: '#b45309' }}>Select a linked lesson in assessment details first.</span>}
-            {quizDraftError && <p role="alert" style={{ flexBasis: '100%', color: '#b91c1c', margin: 0 }}>{quizDraftError}</p>}
+          <div style={{ padding: 16, border: '1px solid #cbd5e1', borderRadius: 10, background: '#f8fafc' }}>
+            <strong>Build questions</strong>
+            <p style={{ margin: '4px 0 16px', fontSize: 12, color: '#64748b' }}>Generate a reviewable draft from a lesson or reuse questions from earlier assessments in this course.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, padding: 16, border: '1px solid #cbd5e1', borderRadius: 10, background: '#fff' }}>
+                <div><strong style={{ fontSize: 13 }}>Question bank</strong><p style={{ margin: '4px 0 0', fontSize: 12, color: '#64748b' }}>Choose earlier assessments and the total number of questions to reuse.</p></div>
+                <button type="button" onClick={() => { setQuestionBankMessage(''); setShowQuestionBank(true); }} disabled={!assessmentId} style={{ ...S.btnGhost, borderColor: '#0d9488', color: '#0f766e' }}>Build from Question Bank</button>
+                {questionBankMessage && <p role="status" style={{ color: '#0f766e', margin: 0, fontSize: 12 }}>{questionBankMessage}</p>}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 12, padding: 16, border: '1px solid #cbd5e1', borderRadius: 10, background: '#fff' }}>
+                <div><strong style={{ fontSize: 13 }}>Draft from lesson</strong><p style={{ margin: '4px 0 0', fontSize: 12, color: '#64748b' }}>AI uses readable lesson files. Review the questions and answers before saving.</p></div>
+                <label style={{ fontSize: 12, color: '#334155' }}>Lesson to use
+                  <select style={{ ...S.input, marginTop: 5, background: 'white' }} value={form.lesson_id} disabled={lessonSourceSaving || lessons.length === 0} onChange={e => handleLessonSourceChange(e.target.value)}>
+                    <option value="">Choose a lesson…</option>
+                    {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, color: '#334155' }}>Questions
+                  <input type="number" min="1" max="20" value={quizDraftCount} onChange={e => setQuizDraftCount(e.target.value)} style={{ ...S.input, width: 88, marginTop: 5 }} />
+                </label>
+                <button type="button" onClick={generateQuizDraft} disabled={quizDraftLoading || lessonSourceSaving || quizDraftRetrySeconds > 0 || !form.lesson_id || !assessmentId} style={{ ...S.btn, alignSelf: 'flex-start', opacity: quizDraftLoading || lessonSourceSaving || quizDraftRetrySeconds > 0 ? 0.65 : 1 }}>{lessonSourceSaving ? 'Saving lesson…' : quizDraftLoading ? 'Generating…' : quizDraftRetrySeconds > 0 ? `Try again in ${formatRetryTime(quizDraftRetrySeconds)}` : 'Generate Draft from Lesson'}</button>
+                {quizDraftRetrySeconds > 0 && <span style={{ fontSize: 12, color: '#475569' }}>{quizDraftRetryEstimated ? 'Suggested retry in' : 'AI provider says retry in'} {formatRetryTime(quizDraftRetrySeconds)}{quizDraftRetryEstimated ? ' (estimate; the service may need longer).' : '.'}</span>}
+                {lessonLoadError && <span role="alert" style={{ fontSize: 12, color: '#b91c1c' }}>{lessonLoadError} Refresh the page and try again.</span>}
+                {!lessonLoadError && lessons.length === 0 && <span style={{ fontSize: 12, color: '#b45309' }}>There are no lessons in this course yet. Add a lesson first.</span>}
+                {!form.lesson_id && lessons.length > 0 && <span style={{ fontSize: 12, color: '#b45309' }}>Choose a lesson above to enable AI question drafting.</span>}
+                {quizDraftError && <p role="alert" style={{ color: '#b91c1c', margin: 0, fontSize: 12 }}>{quizDraftError}</p>}
+              </div>
+            </div>
           </div>
+          {showQuestionBank && <TestBankBuilder courseId={courseId} assessmentId={assessmentId} onClose={() => setShowQuestionBank(false)} onImported={imported => {
+            setSavedQuestions(previous => [...previous, ...imported]);
+            setQuestionBankMessage(`${imported.length} question${imported.length === 1 ? '' : 's'} added from the question bank. They are saved to this draft assessment.`);
+            setQError('');
+            setShowQuestionBank(false);
+          }} />}
 
           {pdfImport && (
             <div className="bg-teal-50 border border-teal-200 rounded-2xl p-5 space-y-3">
@@ -579,13 +693,15 @@ export default function InstructorCreateAssessmentPage() {
                   · {savedQuestions.reduce((sum, q) => sum + parseFloat(q.points || 0), 0)} pts total
                 </span>
               </h3>
+              {savedQuestionError && <p role="alert" style={{ color: '#b91c1c', fontSize: '0.875rem', margin: '0 0 12px' }}>{savedQuestionError}</p>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {savedQuestions.map((q, i) => (
-                  <div key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'white', borderRadius: 8, padding: '10px 14px', border: '1px solid #d1fae5' }}>
+                  <div key={q.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, background: 'white', borderRadius: 8, padding: '10px 14px', border: '1px solid #d1fae5' }}>
                     <span style={{ fontWeight: 700, color: '#0d9488', fontSize: '0.85rem', minWidth: 24 }}>Q{i + 1}</span>
-                    <span style={{ flex: 1, fontSize: '0.875rem', color: '#0f172a' }}>{q.question_text}</span>
+                    <span style={{ flex: '1 1 180px', fontSize: '0.875rem', color: '#0f172a' }}>{q.question_text}</span>
                     <span style={{ fontSize: '0.75rem', color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 99 }}>{typeLabel[q.type]}</span>
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0d9488' }}>{q.points} pts</span>
+                    <button type="button" onClick={() => deleteSavedQuestion(q)} disabled={deletingQuestionId !== null || qSaving} aria-label={`Delete saved question ${i + 1}`} style={{ background: 'none', border: 'none', cursor: deletingQuestionId !== null || qSaving ? 'wait' : 'pointer', color: '#dc2626', fontSize: '0.8rem', fontWeight: 600, padding: '4px 0', opacity: (deletingQuestionId !== null && deletingQuestionId !== q.id) || qSaving ? 0.5 : 1 }}>{deletingQuestionId === q.id ? 'Deleting…' : 'Delete'}</button>
                   </div>
                 ))}
               </div>

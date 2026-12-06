@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContextStore';
 import api from '../../services/api';
 import ProfileAvatar from '../shared/ProfileAvatar';
+import ThemeSwitch from '../shared/ThemeSwitch';
+import useSiteTheme from '../../hooks/useSiteTheme';
 import useStudentNotifications from '../../hooks/useStudentNotifications';
 import { notificationId, notificationPath } from '../../services/studentNotifications';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
@@ -85,7 +87,7 @@ function NotificationPanel({ onClose, feed, loading, error, onRetry, triggerRef 
   return (
     <div
       ref={panelRef}
-      className="absolute right-0 top-12 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden"
+      className="student-notification-panel absolute right-0 top-12 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
         <span className="font-semibold text-slate-800 text-sm">Notifications</span>
@@ -193,6 +195,7 @@ function CourseSearchDropdown({ query, courses, onSelect, onClose }) {
 /* ── Main Layout ── */
 export default function DashboardLayout({ children }) {
   const { user, logout } = useAuth();
+  const [darkMode, toggleTheme] = useSiteTheme(user?.id, true);
   const location = useLocation();
   const navigate = useNavigate();
   const { checkGuard } = useNavigationGuard();
@@ -223,8 +226,7 @@ export default function DashboardLayout({ children }) {
   }, []);
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+    if (await logout()) navigate('/login');
   };
 
   const handleSearchSelect = (course) => {
@@ -431,8 +433,13 @@ export default function DashboardLayout({ children }) {
               key={item.path}
               to={item.path}
               onClick={(e) => {
-                if (checkGuard()) { e.preventDefault(); return; }
-                setSidebarOpen(false);
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                checkGuard().then(blocked => {
+                  if (blocked) return;
+                  setSidebarOpen(false);
+                  navigate(item.path);
+                });
               }}
               className={`std-nav-item ${location.pathname === item.path ? 'std-nav-item--active' : ''}`}
             >
@@ -489,6 +496,8 @@ export default function DashboardLayout({ children }) {
               />
             )}
           </div>
+
+          {user?.role === 'student' && <ThemeSwitch darkMode={darkMode} onToggle={toggleTheme} />}
 
           {user?.role === 'student' && (
             <div className="relative">

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Assessment;
+use App\Models\CalendarEvent;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Question;
@@ -14,6 +15,7 @@ use App\Services\EssayReferenceService;
 use App\Services\DocumentTextService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class AssessmentController extends Controller
@@ -69,6 +71,69 @@ class AssessmentController extends Controller
         return response()->json(['assessments' => $assessments]);
     }
 
+    public function testBankSources(Request $request, Course $course): JsonResponse
+    {
+        if (!$this->canManageCourse($request->user(), $course)) return response()->json(['message' => 'You do not have access to this course.'], 403);
+        $eligibleTypes = ['multiple_choice', 'true_false', 'short_answer', 'matching', 'enumeration'];
+        $sources = $course->assessments()->withCount(['questions as eligible_question_count' => fn ($query) => $query->whereIn('type', $eligibleTypes)])
+            ->orderByDesc('created_at')->get(['id', 'title', 'is_published']);
+        return response()->json(['assessments' => $sources]);
+    }
+
+    public function importQuestionBank(Request $request, Course $course, Assessment $assessment): JsonResponse
+    {
+        if (!$this->canManageCourse($request->user(), $course) || $assessment->course_id !== $course->id) {
+            return response()->json(['message' => 'You cannot use the question bank for this assessment.'], 403);
+        }
+        if ($assessment->is_published || $assessment->submissions()->exists()) {
+            return response()->json(['message' => 'Questions can only be added from the bank before students begin this assessment.'], 422);
+        }
+        $data = $request->validate([
+            'sources' => ['required', 'array', 'min:1', 'max:10'],
+            'sources.*.assessment_id' => ['required', 'integer', 'distinct', 'exists:assessments,id'],
+            'sources.*.count' => ['required', 'integer', 'min:1', 'max:50'],
+        ]);
+        $eligibleTypes = ['multiple_choice', 'true_false', 'short_answer', 'matching', 'enumeration'];
+        $selected = [];
+        foreach ($data['sources'] as $source) {
+            $sourceAssessment = Assessment::whereKey($source['assessment_id'])->where('course_id', $course->id)->first();
+            if (!$sourceAssessment || $sourceAssessment->id === $assessment->id) {
+                throw ValidationException::withMessages(['sources' => 'Choose other assessments from this same course.']);
+            }
+            $questions = Question::where('assessment_id', $sourceAssessment->id)->whereIn('type', $eligibleTypes)->with('matchingPairs')->inRandomOrder()->limit($source['count'])->get();
+            if ($questions->count() !== (int) $source['count']) {
+                throw ValidationException::withMessages(['sources' => "{$sourceAssessment->title} does not have enough reusable objective questions."]);
+            }
+            $selected[] = $questions;
+        }
+        $created = DB::transaction(function () use ($assessment, $selected) {
+            $order = $assessment->questions()->max('order') ?? -1;
+            $result = [];
+            foreach ($selected as $sourceQuestions) foreach ($sourceQuestions as $sourceQuestion) {
+                $question = $assessment->questions()->create([
+                    'question_text' => $sourceQuestion->question_text, 'type' => $sourceQuestion->type,
+                    'options' => $sourceQuestion->options, 'correct_answer' => $sourceQuestion->correct_answer,
+                    'points' => $sourceQuestion->points, 'order' => ++$order,
+                ]);
+                if ($sourceQuestion->type === 'matching') {
+                    foreach ($sourceQuestion->matchingPairs as $pair) {
+                        $question->matchingPairs()->create([
+                            'left_item' => $pair->left_item, 'right_item' => $pair->right_item,
+                            'correct_match' => $pair->correct_match, 'order' => $pair->order,
+                        ]);
+                    }
+                }
+                $result[] = $question;
+            }
+            $assessment->update(['total_points' => $assessment->questions()->sum('points')]);
+            return $result;
+        });
+        \App\Models\ActivityLog::record($request->user(), 'assessment.questions_imported', $course, 'assessment', $assessment->id, [
+            'title' => $assessment->title, 'question_count' => count($created),
+        ]);
+        return response()->json(['message' => count($created) . ' reusable questions added.', 'questions' => $created], 201);
+    }
+
     /**
      * CREATE AN ASSESSMENT
      *
@@ -102,9 +167,18 @@ class AssessmentController extends Controller
             'passing_score'      => ['nullable', 'numeric', 'min:0', 'max:100'],
             'allow_late_submissions' => ['sometimes', 'boolean'],
             'shuffle_questions' => ['sometimes', 'boolean'],
+            'shuffle_choices' => ['sometimes', 'boolean'],
+            'file' => ['sometimes', 'file', 'mimes:pdf,doc,docx,ppt,pptx', 'extensions:pdf,doc,docx,ppt,pptx', 'max:51200'],
         ]);
 
         $this->validateSchedule($validated);
+        if ($request->hasFile('file') && !in_array($validated['type'], ['individual_activity', 'paper_based'], true)) {
+            throw ValidationException::withMessages(['file' => 'Files can only be attached to file activities or paper-based assessments.']);
+        }
+        if ($validated['type'] === 'individual_activity' && (!empty($validated['is_published']) || !empty($validated['available_from'])) && empty($validated['defer_publication']) && !$request->hasFile('file')) {
+            throw ValidationException::withMessages(['file' => 'Upload the activity file before publishing.']);
+        }
+        unset($validated['file']);
 
         // A scheduled assessment is published without a separate checkbox.
         // The multi-step creator defers publication until questions/files are saved.
@@ -116,13 +190,19 @@ class AssessmentController extends Controller
         $validated['total_points'] = 0;
 
         $assessment = $course->assessments()->create($validated);
+        \App\Models\ActivityLog::record($user, 'assessment.created', $course, 'assessment', $assessment->id, ['title' => $assessment->title]);
+        $this->syncAssessmentCalendarEvent($assessment, $course, $user->id);
 
-        // Handle file upload for paper_based assessments
-        if ($validated['type'] === 'paper_based' && $request->hasFile('file')) {
+        if ($request->hasFile('file')) {
             $filePath = $this->uploadAssessmentFile($request->file('file'), $course->id, $assessment->id);
-            if ($filePath) {
-                $assessment->update(['file_path' => $filePath]);
+            if (!$filePath) {
+                $assessment->delete();
+                return response()->json(['message' => 'File upload failed. Please retry.'], 500);
             }
+            $assessment->update([
+                'file_path' => $filePath,
+                'original_filename' => $this->safeFilename($request->file('file')->getClientOriginalName()),
+            ]);
         }
 
         return response()->json([
@@ -211,9 +291,19 @@ class AssessmentController extends Controller
             'passing_score'      => ['nullable', 'numeric', 'min:0', 'max:100'],
             'allow_late_submissions' => ['sometimes', 'boolean'],
             'shuffle_questions' => ['sometimes', 'boolean'],
+            'shuffle_choices' => ['sometimes', 'boolean'],
+            'file' => ['sometimes', 'file', 'mimes:pdf,doc,docx,ppt,pptx', 'extensions:pdf,doc,docx,ppt,pptx', 'max:51200'],
         ]);
 
         $this->validateSchedule($validated, $assessment);
+        if ($request->hasFile('file') && !in_array($validated['type'] ?? $assessment->type, ['individual_activity', 'paper_based'], true)) {
+            throw ValidationException::withMessages(['file' => 'Files can only be attached to file activities or paper-based assessments.']);
+        }
+        unset($validated['file']);
+        if (($validated['is_published'] ?? $assessment->is_published) && ($validated['type'] ?? $assessment->type) === 'individual_activity'
+            && !$assessment->file_path && !$assessment->questions()->exists() && !$request->hasFile('file')) {
+            throw ValidationException::withMessages(['file' => 'Upload the activity file before publishing.']);
+        }
 
         if ($validated['is_published'] ?? false) {
             foreach ($assessment->questions()->where('type', 'essay')->with('rubric.criteria.levels')->get() as $essay) {
@@ -224,18 +314,25 @@ class AssessmentController extends Controller
             }
         }
         $assessment->update($validated);
+        $assessment->refresh();
 
-        // Handle file upload for paper_based assessments
         if ($request->hasFile('file')) {
+            abort_unless(in_array($assessment->type, ['individual_activity', 'paper_based'], true), 422);
+            $oldPath = $assessment->publicStoragePath();
             $filePath = $this->uploadAssessmentFile($request->file('file'), $course->id, $assessment->id);
-            if ($filePath) {
-                $assessment->update(['file_path' => $filePath]);
-            }
+            if (!$filePath) return response()->json(['message' => 'File upload failed.'], 500);
+            $assessment->update([
+                'file_path' => $filePath,
+                'original_filename' => $this->safeFilename($request->file('file')->getClientOriginalName()),
+            ]);
+            if ($oldPath && $oldPath !== $filePath) Storage::disk('public')->delete($oldPath);
         }
 
         // Recalculate total_points from questions
         $totalPoints = $assessment->questions()->sum('points');
         $assessment->update(['total_points' => $totalPoints]);
+        $this->syncAssessmentCalendarEvent($assessment, $course, $user->id);
+        \App\Models\ActivityLog::record($user, 'assessment.updated', $course, 'assessment', $assessment->id, ['title' => $assessment->title]);
 
         return response()->json([
             'message'    => 'Assessment updated successfully.',
@@ -260,7 +357,12 @@ class AssessmentController extends Controller
             return response()->json(['message' => 'Assessment not found in this course.'], 404);
         }
 
+        $taskPath = $assessment->publicStoragePath();
+        $submissionPaths = $assessment->submissions()->whereNotNull('file_path')->pluck('file_path')->all();
+        \App\Models\ActivityLog::record($user, 'assessment.deleted', $course, 'assessment', $assessment->id, ['title' => $assessment->title]);
         $assessment->delete();
+        if ($taskPath) Storage::disk('public')->delete($taskPath);
+        if ($submissionPaths) Storage::disk('public')->delete($submissionPaths);
 
         return response()->json(['message' => 'Assessment deleted successfully.']);
     }
@@ -400,6 +502,16 @@ class AssessmentController extends Controller
 
         // Validate the entire batch before creating any question.
         foreach ($validated['questions'] as &$data) {
+            // Some clients submit an empty string for an unselected lesson.
+            // Normalize it explicitly because this app's middleware stack does
+            // not convert empty strings to null before database persistence.
+            $data['reference_lesson_id'] = filled($data['reference_lesson_id'] ?? null)
+                ? (int) $data['reference_lesson_id']
+                : null;
+            $data['reference_text'] = filled($data['reference_text'] ?? null)
+                ? trim($data['reference_text'])
+                : null;
+
             if (($data['type'] ?? null) === 'enumeration' && empty($data['correct_answer'])) {
                 throw ValidationException::withMessages(['questions' => 'Enumeration questions need at least one expected answer.']);
             }
@@ -548,21 +660,39 @@ class AssessmentController extends Controller
         return response()->json(['message' => 'Question deleted successfully.']);
     }
 
-    /**
-     * UPLOAD FILE FOR PAPER-BASED ASSESSMENT
-     */
+    /** Upload or replace the file provided by the instructor. */
     public function uploadFile(Request $request, Course $course, Assessment $assessment): JsonResponse
     {
-        if (! $this->canManageCourse($request->user(), $course)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
-        $request->validate(['file' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:102400']]);
-        $filePath = $this->uploadAssessmentFile($request->file('file'), $course->id, $assessment->id);
-        if (! $filePath) {
-            return response()->json(['message' => 'File upload failed.'], 500);
-        }
-        $assessment->update(['file_path' => $filePath]);
+        abort_unless($assessment->course_id === $course->id, 404);
+        abort_unless($this->canManageCourse($request->user(), $course), 403);
+        abort_unless(in_array($assessment->type, ['individual_activity', 'paper_based'], true), 422);
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'mimes:pdf,doc,docx,ppt,pptx', 'extensions:pdf,doc,docx,ppt,pptx', 'max:51200'],
+        ]);
+        $oldPath = $assessment->publicStoragePath();
+        $filePath = $this->uploadAssessmentFile($validated['file'], $course->id, $assessment->id);
+        if (!$filePath) return response()->json(['message' => 'File upload failed.'], 500);
+        $assessment->update([
+            'file_path' => $filePath,
+            'original_filename' => $this->safeFilename($validated['file']->getClientOriginalName()),
+        ]);
+        if ($oldPath && $oldPath !== $filePath) Storage::disk('public')->delete($oldPath);
         return response()->json(['file_url' => $assessment->fresh()->file_url]);
+    }
+
+    public function downloadFile(Request $request, Course $course, Assessment $assessment)
+    {
+        abort_unless($assessment->course_id === $course->id, 404);
+        abort_unless($this->canAccessCourse($request->user(), $course), 403);
+        abort_if($request->user()->isStudent() && !$assessment->is_published, 403);
+        $path = $assessment->publicStoragePath();
+        abort_unless($path && Storage::disk('public')->exists($path), 404);
+        return Storage::disk('public')->download($path, $assessment->downloadName());
+    }
+
+    private function safeFilename(string $name): string
+    {
+        return mb_substr(preg_replace('/[\x00-\x1F\x7F]/u', '', basename(str_replace('\\', '/', $name))), 0, 255);
     }
 
     /** Extract a reviewable quiz draft. Do not publish, save questions, or expose the source PDF. */
@@ -690,12 +820,29 @@ class AssessmentController extends Controller
         }
         $chunks = ["## Lesson context\nTitle: {$lesson->title}\nTopic: {$lesson->topic}\nDescription: {$lesson->description}", ...$materialChunks];
         $source = mb_substr(implode("\n\n", $chunks), 0, 24000);
+        $response = null;
         try {
-            $response = Http::timeout(60)->post(rtrim(env('AI_SERVICE_URL', 'http://127.0.0.1:8001'), '/') . '/generate-quiz-draft', [
+            $response = Http::timeout(75)->post(rtrim(env('AI_SERVICE_URL', 'http://127.0.0.1:8001'), '/') . '/generate-quiz-draft', [
                 'source_text' => $source,
                 'question_count' => $data['question_count'] ?? 5,
                 'instructions' => $data['instructions'] ?? '',
             ]);
+            if (in_array($response->status(), [429, 503], true)) {
+                $retryAfter = max(1, (int) ($response->header('Retry-After') ?: 60));
+                $retryEstimated = $response->header('X-Retry-Source') !== 'provider';
+                $detail = strtolower((string) $response->json('detail', ''));
+                $message = str_contains($detail, 'timed out')
+                    ? 'The AI provider took too long to respond. Wait briefly, then try again.'
+                    : 'The AI provider is busy or has reached a temporary request limit. Wait before trying again.';
+                return response()->json([
+                    'message' => $message,
+                    'retry_after_seconds' => $retryAfter,
+                    'retry_estimated' => $retryEstimated,
+                ], 503)->header('Retry-After', (string) $retryAfter);
+            }
+            if (in_array($response->status(), [401, 403], true)) {
+                return response()->json(['message' => 'The AI service rejected its provider credentials. An administrator needs to check the AI service configuration.'], 502);
+            }
             $response->throw();
             $questions = $response->json('questions');
             if (!is_array($questions) || count($questions) < 1) {
@@ -708,7 +855,15 @@ class AssessmentController extends Controller
                 'source_characters' => mb_strlen($source), 'exception_type' => get_class($error),
                 'http_status' => $error instanceof \Illuminate\Http\Client\RequestException ? $error->response?->status() : null,
             ]);
-            return response()->json(['message' => 'AI quiz generation is currently unavailable. You can write questions manually and retry later.'], 503);
+            if ($error instanceof \Illuminate\Http\Client\ConnectionException) {
+                return response()->json([
+                    'message' => 'The AI service could not be reached. Wait briefly and retry; if it continues, check the AI service deployment.',
+                    'retry_after_seconds' => 30,
+                    'retry_estimated' => true,
+                ], 503)
+                    ->header('Retry-After', '30');
+            }
+            return response()->json(['message' => 'The AI service did not return a usable draft. Check its deployment logs and try again.'], 502);
         }
     }
 
@@ -831,17 +986,12 @@ class AssessmentController extends Controller
         return false;
     }
 
-    /**
-     * Upload a PDF/DOCX file for a paper-based assessment to Cloudinary.
-     * Returns the file URL on success, null on failure.
-     */
+    /** Store an instructor assessment file on the persistent public disk. */
     private function uploadAssessmentFile($file, int $courseId, int $assessmentId): ?string
     {
         try {
-            // Store locally for reliability  
             $folder = "assessments/course_{$courseId}/assessment_{$assessmentId}";
-            $stored = $file->store($folder, 'public');
-            return \Illuminate\Support\Facades\Storage::disk('public')->url($stored);
+            return $file->store($folder, 'public') ?: null;
         } catch (\Exception $e) {
             \Log::error('Assessment file upload failed', ['error' => $e->getMessage()]);
             return null;
@@ -929,6 +1079,44 @@ class AssessmentController extends Controller
         if ($open && $due && \Carbon\Carbon::parse($due)->lte(\Carbon\Carbon::parse($open))) {
             throw ValidationException::withMessages(['due_date' => 'The due date must be after the opening date.']);
         }
+    }
+
+    private function syncAssessmentCalendarEvent(Assessment $assessment, Course $course, int $userId): void
+    {
+        // Older installations and focused test schemas may not have calendar events yet.
+        if (!\Illuminate\Support\Facades\Schema::hasTable('calendar_events')) return;
+        $date = $assessment->due_date ?? $assessment->available_from;
+        if (!$date) {
+            CalendarEvent::where('assessment_id', $assessment->id)->delete();
+            return;
+        }
+
+        $eventType = match ($assessment->type) {
+            'long_exam' => 'exam',
+            'individual_activity' => 'activity',
+            default => 'quiz',
+        };
+        $when = $assessment->due_date ? 'Due' : 'Available';
+        $color = match ($eventType) {
+            'exam' => '#918080',
+            'activity' => '#7d9182',
+            default => '#7c879a',
+        };
+
+        CalendarEvent::updateOrCreate(
+            ['assessment_id' => $assessment->id],
+            [
+                'course_id' => $course->id,
+                'user_id' => $userId,
+                'title' => "{$when}: {$assessment->title}",
+                'description' => $assessment->description,
+                'event_type' => $eventType,
+                'color' => $color,
+                'start_date' => $date,
+                'end_date' => null,
+                'all_day' => false,
+            ],
+        );
     }
 
 }

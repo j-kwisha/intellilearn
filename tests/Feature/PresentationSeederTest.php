@@ -202,7 +202,7 @@ class PresentationSeederTest extends TestCase
         ])->assertOk()->assertJsonPath('submission.status', 'graded')->assertJsonPath('submission.percentage', '100.00');
     }
 
-    public function test_assessment_dates_block_early_starts_closed_resumes_and_late_submissions(): void
+    public function test_assessment_dates_block_attempt_starts_without_interrupting_active_attempts(): void
     {
         $this->dataset();
         $this->travelTo(PresentationData::date()->setHour(12));
@@ -218,13 +218,12 @@ class PresentationSeederTest extends TestCase
         $attempt = $this->postJson($path . '/start')->assertCreated()->json('submission.id');
         $this->postJson($path . '/start')->assertOk()->assertJsonPath('submission.id', $attempt);
         $this->travel(1)->hours();
-        $this->postJson($path . '/start')->assertForbidden()->assertJsonPath('message', 'The deadline for this assessment has passed.');
+        $this->postJson($path . '/start')->assertOk()->assertJsonPath('submission.id', $attempt);
         $question = $assessment->questions()->firstOrFail();
         $this->postJson($path . '/submit', ['submission_id' => $attempt, 'answers' => [
             ['question_id' => $question->id, 'answer_text' => $question->correct_answer],
-        ]])->assertForbidden();
-        $this->assertDatabaseHas('submissions', ['id' => $attempt, 'status' => 'in_progress']);
-        $this->assertSame(0, Submission::findOrFail($attempt)->answers()->count());
+        ]])->assertOk()->assertJsonPath('submission.status', 'graded');
+        $this->assertDatabaseHas('submissions', ['id' => $attempt, 'status' => 'graded']);
         // A fresh attempt is also denied after closure.
         Sanctum::actingAs($this->user('sofia.ramos'));
         $this->postJson($path . '/start')->assertForbidden();
@@ -258,6 +257,34 @@ class PresentationSeederTest extends TestCase
         $this->putJson($path . "/{$created}", ['time_limit_minutes' => null, 'available_from' => null,
             'due_date' => null, 'lesson_id' => null])->assertOk()->assertJsonPath('assessment.time_limit_minutes', null)
             ->assertJsonPath('assessment.available_from', null)->assertJsonPath('assessment.due_date', null);
+    }
+
+    public function test_blank_optional_passing_score_is_normalized_to_null_on_create_and_update(): void
+    {
+        $this->dataset();
+        $course = Course::where('code', 'IT 321')->firstOrFail();
+        Sanctum::actingAs($this->user('adrian.mendoza'));
+        $path = "/api/courses/{$course->id}/assessments";
+
+        $assessmentId = $this->postJson($path, [
+            'title' => 'Optional passing score', 'type' => 'quiz', 'max_attempts' => 1, 'passing_score' => '',
+        ])->assertCreated()->assertJsonPath('assessment.passing_score', null)->json('assessment.id');
+
+        $this->putJson("{$path}/{$assessmentId}", ['passing_score' => ''])
+            ->assertOk()->assertJsonPath('assessment.passing_score', null);
+        $this->assertDatabaseHas('assessments', ['id' => $assessmentId, 'passing_score' => null]);
+    }
+
+    public function test_recent_instructor_submissions_endpoint_returns_only_dashboard_fields(): void
+    {
+        $this->dataset();
+        Sanctum::actingAs($this->user('adrian.mendoza'));
+        $this->getJson('/api/instructor/submissions/recent')->assertOk()
+            ->assertJsonStructure(['submissions' => [['id', 'student_name', 'score', 'total', 'status']]])
+            ->assertJsonCount(5, 'submissions');
+
+        Sanctum::actingAs($this->user('isabella.santos'));
+        $this->getJson('/api/instructor/submissions/recent')->assertForbidden();
     }
 
     public function test_scheduled_creation_publishes_without_checkbox_and_preserves_opening_time(): void

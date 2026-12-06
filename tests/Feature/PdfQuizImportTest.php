@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Assessment, Course, Enrollment, Question, Submission, SubmissionAnswer, User};
+use App\Models\{Assessment, Course, Enrollment, Lesson, LessonMaterial, Question, Submission, SubmissionAnswer, User};
 use Illuminate\Foundation\Testing\{RefreshDatabase, RefreshDatabaseState};
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\{Http, Storage};
@@ -30,14 +30,19 @@ class PdfQuizImportTest extends TestCase
             '2026_03_26_000002_create_enrollments_table.php',
             '2026_03_26_000003_create_lessons_table.php',
             '2026_03_26_000005_create_assessments_table.php',
+            '2026_04_26_000001_add_extracted_text_to_lesson_materials.php',
             '2026_09_26_160747_create_matching_pairs_table.php',
             '2026_09_26_162950_add_score_visibility_to_assessments_table.php',
             '2026_09_26_170354_create_rubrics_table.php',
             '2026_09_26_170400_create_rubric_criteria_table.php',
             '2026_09_26_170424_add_criterion_scores_to_submission_answers.php',
             '2026_10_04_160000_add_reference_fields_to_questions.php',
+            '2026_10_09_000001_add_original_filename_to_lesson_materials.php',
+            '2026_10_28_000001_add_extraction_version_to_lesson_materials.php',
             '2026_10_06_000001_extend_essay_rubrics_and_grading_audit.php',
             '2026_11_05_000001_add_learning_and_security_features.php',
+            '2026_11_05_000002_add_attempt_unlocks_and_activity_logs.php',
+            '2026_11_06_000001_add_shuffle_choices_to_assessments.php',
             '2026_10_06_000002_add_essay_grading_states.php',
         ])];
     }
@@ -127,13 +132,70 @@ class PdfQuizImportTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_bulk_question_save_accepts_empty_unselected_reference_lesson(): void
+    {
+        [$course, $assessment] = $this->fixture();
+        $path = "/api/courses/{$course->id}/assessments/{$assessment->id}";
+
+        $response = $this->postJson($path.'/questions/bulk', ['questions' => [[
+            'question_text' => 'Match each term to its definition.',
+            'type' => 'matching',
+            'points' => 1,
+            'reference_lesson_id' => '',
+            'reference_text' => '',
+            'matching_pairs' => [
+                ['left_item' => 'HTTP', 'right_item' => 'Web protocol', 'correct_match' => 'Web protocol'],
+                ['left_item' => 'SMTP', 'right_item' => 'Mail protocol', 'correct_match' => 'Mail protocol'],
+            ],
+        ]]]);
+
+        $response->assertCreated()->assertJsonCount(1, 'questions');
+        $this->assertDatabaseHas('questions', [
+            'id' => $response->json('questions.0.id'),
+            'reference_lesson_id' => null,
+            'reference_text' => null,
+        ]);
+        $this->assertDatabaseCount('matching_pairs', 2);
+    }
+
+    public function test_due_date_does_not_interrupt_an_attempt_started_during_availability(): void
+    {
+        [$course, $assessment] = $this->fixture();
+        $path = "/api/courses/{$course->id}/assessments/{$assessment->id}";
+        $question = $this->postJson($path.'/questions', [
+            'question_text' => 'Which protocol serves web pages?',
+            'type' => 'multiple_choice',
+            'options' => ['HTTP', 'SMTP'],
+            'correct_answer' => 'HTTP',
+            'points' => 1,
+        ])->assertCreated()->json('question');
+        $assessment->update(['is_published' => true, 'time_limit_minutes' => 10, 'due_date' => now()->addMinute()]);
+
+        $student = User::factory()->create(['role' => 'student']);
+        Enrollment::create(['user_id' => $student->id, 'course_id' => $course->id, 'status' => 'active']);
+        Sanctum::actingAs($student);
+        $submissionId = $this->postJson($path.'/start')->assertCreated()->json('submission.id');
+
+        $this->travel(2)->minutes();
+        $this->putJson($path.'/autosave', [
+            'submission_id' => $submissionId,
+            'question_id' => $question['id'],
+            'answer_text' => 'HTTP',
+        ])->assertOk()->assertJsonPath('saved', true);
+        $this->postJson($path.'/submit', [
+            'submission_id' => $submissionId,
+            'answers' => [['question_id' => $question['id'], 'answer_text' => 'HTTP']],
+        ])->assertOk()->assertJsonPath('submission.status', 'graded')->assertJsonPath('submission.score', '1.00');
+    }
+
     public function test_autosave_enumeration_random_order_and_pretest_grading(): void
     {
         [$course, $assessment] = $this->fixture();
         $path = "/api/courses/{$course->id}/assessments/{$assessment->id}";
         $this->postJson($path.'/questions', ['question_text' => 'Name two transport protocols.', 'type' => 'enumeration', 'correct_answer' => "TCP\nUDP", 'points' => 2])->assertCreated();
         $this->postJson($path.'/questions', ['question_text' => 'Which protocol is secure?', 'type' => 'multiple_choice', 'options' => ['HTTP', 'HTTPS'], 'correct_answer' => 'HTTPS', 'points' => 1])->assertCreated();
-        $this->putJson($path, ['is_published' => true, 'shuffle_questions' => true, 'assessment_stage' => 'pre_test', 'passing_score' => 70])->assertOk();
+        $this->putJson($path, ['is_published' => true, 'shuffle_questions' => true, 'shuffle_choices' => true, 'assessment_stage' => 'pre_test', 'passing_score' => 70])->assertOk();
+        $this->assertTrue($assessment->fresh()->shuffle_choices);
         $student = User::factory()->create(['role' => 'student']);
         Enrollment::create(['user_id' => $student->id, 'course_id' => $course->id, 'status' => 'active']);
         Sanctum::actingAs($student);
@@ -189,6 +251,90 @@ class PdfQuizImportTest extends TestCase
             ->assertJsonPath('students.0.pre_test_average', 50)->assertJsonPath('students.0.post_test_average', 80)->assertJsonPath('students.0.gain', 30);
         $this->getJson("/api/courses/{$course->id}/assessments/{$assessment->id}/question-analysis")->assertOk()
             ->assertJsonPath('questions.0.percent_correct', 0)->assertJsonPath('questions.0.difficulty', 'Difficult');
+    }
+
+    public function test_locked_attempt_can_only_be_resumed_after_instructor_unlocks_that_student(): void
+    {
+        [$course, $assessment] = $this->fixture();
+        $path = "/api/courses/{$course->id}/assessments/{$assessment->id}";
+        $question = $this->postJson($path.'/questions', ['question_text' => 'Which protocol is encrypted?', 'type' => 'multiple_choice',
+            'options' => ['HTTP', 'HTTPS'], 'correct_answer' => 'HTTPS', 'points' => 1])->assertCreated()->json('question');
+        $assessment->update(['is_published' => true, 'max_attempts' => 1]);
+        $student = User::factory()->create(['role' => 'student']);
+        $other = User::factory()->create(['role' => 'student']);
+        foreach ([$student, $other] as $learner) Enrollment::create(['user_id' => $learner->id, 'course_id' => $course->id, 'status' => 'active']);
+
+        Sanctum::actingAs($student);
+        $submissionId = $this->postJson($path.'/start')->assertCreated()->json('submission.id');
+        $this->postJson($path.'/lock', ['submission_id' => $submissionId, 'answers' => [['question_id' => $question['id'], 'answer_text' => 'HTTP']]])
+            ->assertOk()->assertJsonPath('locked', true);
+        $this->postJson($path.'/start')->assertStatus(423);
+        $this->postJson($path.'/submit', ['submission_id' => $submissionId, 'answers' => [['question_id' => $question['id'], 'answer_text' => 'HTTPS']]])
+            ->assertNotFound();
+
+        // This learner uses their one permitted attempt; the other learner does too.
+        // Only the selected learner receives a one-time additional attempt.
+        Submission::create(['user_id' => $other->id, 'assessment_id' => $assessment->id, 'attempt_number' => 1, 'status' => 'graded', 'score' => 0, 'total_points' => 1, 'percentage' => 0]);
+        Sanctum::actingAs(User::findOrFail($course->instructor_id));
+        $this->postJson($path.'/unlock', ['student_id' => $student->id])->assertOk()->assertJsonPath('message', 'This student can resume their saved attempt.');
+        Sanctum::actingAs($student);
+        $this->postJson($path.'/start')->assertOk()->assertJsonPath('submission.id', $submissionId);
+        $this->postJson($path.'/submit', ['submission_id' => $submissionId, 'answers' => [['question_id' => $question['id'], 'answer_text' => 'HTTPS']]])->assertOk();
+        $this->postJson($path.'/start')->assertStatus(422);
+
+        Sanctum::actingAs(User::findOrFail($course->instructor_id));
+        $this->postJson($path.'/unlock', ['student_id' => $student->id])->assertOk();
+        Sanctum::actingAs($other);
+        $this->postJson($path.'/start')->assertStatus(422);
+        Sanctum::actingAs($student);
+        $this->postJson($path.'/start')->assertCreated()->assertJsonPath('submission.attempt_number', 2);
+    }
+
+    public function test_instructor_can_build_a_destination_quiz_from_selected_question_counts_and_admin_can_audit_changes(): void
+    {
+        [$course, $destination] = $this->fixture();
+        $sourceOne = $course->assessments()->create(['title' => 'Unit 1', 'type' => 'quiz', 'is_published' => true]);
+        $sourceTwo = $course->assessments()->create(['title' => 'Unit 2', 'type' => 'quiz', 'is_published' => true]);
+        $sourceOne->questions()->create(['question_text' => 'Q1', 'type' => 'multiple_choice', 'options' => ['A', 'B'], 'correct_answer' => 'A', 'points' => 1]);
+        $sourceOne->questions()->create(['question_text' => 'Q2', 'type' => 'true_false', 'options' => ['True', 'False'], 'correct_answer' => 'True', 'points' => 1]);
+        $sourceTwo->questions()->create(['question_text' => 'Q3', 'type' => 'enumeration', 'correct_answer' => 'TCP', 'points' => 2]);
+
+        Sanctum::actingAs(User::findOrFail($course->instructor_id));
+        $base = "/api/courses/{$course->id}";
+        $this->getJson($base.'/test-bank/sources')->assertOk()->assertJsonFragment(['id' => $sourceOne->id, 'eligible_question_count' => 2]);
+        $this->postJson($base.'/assessments/'.$destination->id.'/question-bank', ['sources' => [
+            ['assessment_id' => $sourceOne->id, 'count' => 1], ['assessment_id' => $sourceTwo->id, 'count' => 1],
+        ]])->assertCreated()->assertJsonCount(2, 'questions');
+        $this->assertDatabaseHas('activity_logs', ['action' => 'assessment.questions_imported', 'course_id' => $course->id]);
+
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $this->getJson('/api/admin/activity-logs')->assertOk()->assertJsonPath('data.0.action', 'assessment.questions_imported')
+            ->assertJsonPath('data.0.user.id', $course->instructor_id);
+        Sanctum::actingAs(User::factory()->create(['role' => 'student']));
+        $this->getJson('/api/admin/activity-logs')->assertForbidden();
+    }
+
+    public function test_lesson_quiz_generation_propagates_provider_cooldown_instead_of_a_generic_server_error(): void
+    {
+        [$course, $assessment] = $this->fixture();
+        $lesson = Lesson::create(['course_id' => $course->id, 'title' => 'Network Basics', 'topic' => 'Protocols', 'description' => 'Core protocols']);
+        Storage::disk('public')->put('materials/network.txt', 'HTTP transfers web pages. SMTP sends email.');
+        LessonMaterial::create(['lesson_id' => $lesson->id, 'title' => 'Network notes', 'type' => 'other',
+            'file_path' => 'materials/network.txt', 'extracted_text' => 'HTTP transfers web pages. SMTP sends email.',
+            'extraction_version' => \App\Services\DocumentTextService::MATERIAL_EXTRACTION_VERSION]);
+        Http::fake(['*/generate-quiz-draft' => Http::response(
+            ['detail' => 'AI quiz generation is busy. Please try again shortly.'], 503,
+            ['Retry-After' => '47', 'X-Retry-Source' => 'provider'])]);
+
+        $this->postJson("/api/courses/{$course->id}/assessments/{$assessment->id}/generate-quiz-draft", [
+            'lesson_id' => $lesson->id, 'question_count' => 5,
+        ])->assertStatus(503)
+            ->assertHeader('Retry-After', '47')
+            ->assertJsonPath('retry_after_seconds', 47)
+            ->assertJsonPath('retry_estimated', false)
+            ->assertJsonPath('message', 'The AI provider is busy or has reached a temporary request limit. Wait before trying again.');
+
+        $this->assertDatabaseCount('questions', 0);
     }
 
     public function test_student_other_instructor_and_wrong_course_cannot_import(): void

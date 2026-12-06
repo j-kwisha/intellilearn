@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContextStore';
 import api from '../../services/api';
 import logo from '../../assets/intellilearn-mark.png';
+import ThemeSwitch from '../shared/ThemeSwitch';
+import useSiteTheme from '../../hooks/useSiteTheme';
 
 /* ── Course search dropdown (reused from DashboardLayout) ── */
 function CourseSearchDropdown({ query, courses, onSelect, onClose }) {
@@ -39,6 +41,7 @@ function CourseSearchDropdown({ query, courses, onSelect, onClose }) {
 
 export default function AdminLayout({ children }) {
   const { user, logout } = useAuth();
+  const [darkMode, toggleTheme] = useSiteTheme(user?.id);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -52,7 +55,7 @@ export default function AdminLayout({ children }) {
     api.get('/courses').then(res => setAllCourses(res.data.courses || [])).catch(() => {});
   }, []);
 
-  const handleLogout = async () => { await logout(); navigate('/login'); };
+  const handleLogout = async () => { if (await logout()) navigate('/login'); };
 
   const handleSearchSelect = () => { setSearchQuery(''); setSearchOpen(false); navigate('/admin/courses'); };
 
@@ -63,12 +66,18 @@ export default function AdminLayout({ children }) {
   const activeNav =
     path === '/admin' || path === '/admin/courses' ? '/admin' :
     path.startsWith('/admin/users') ? '/admin/users' :
-    path.startsWith('/admin/reports') ? '/admin/reports' : '/admin';
+    path.startsWith('/admin/reports') ? '/admin/reports' :
+    path.startsWith('/admin/activity-logs') ? '/admin/activity-logs' :
+    path.startsWith('/admin/system-health') ? '/admin/system-health' :
+    path.startsWith('/admin/profile') ? '/admin/profile' : '/admin';
 
   const pageLabel =
     path === '/admin' || path === '/admin/courses' ? 'Dashboard' :
     path.startsWith('/admin/users') ? 'Users' :
     path.startsWith('/admin/reports') ? 'Reports' :
+    path.startsWith('/admin/activity-logs') ? 'Activity Logs' :
+    path.startsWith('/admin/system-health') ? 'System Health' :
+    path.startsWith('/admin/profile') ? 'Profile' :
     path.startsWith('/admin/courses/create') ? 'New Course' : 'Dashboard';
 
   return (
@@ -134,6 +143,30 @@ export default function AdminLayout({ children }) {
             </svg>
             <span>Reports</span>
           </Link>
+          <Link to="/admin/activity-logs" onClick={() => setSidebarOpen(false)}
+            className={`adm-nav-item ${activeNav === '/admin/activity-logs' ? 'adm-nav-item--active' : ''}`}>
+            <svg className="adm-nav-icon" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+              <path d="M12 7v5l3 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <span>Activity Logs</span>
+          </Link>
+          <Link to="/admin/system-health" onClick={() => setSidebarOpen(false)}
+            className={`adm-nav-item ${activeNav === '/admin/system-health' ? 'adm-nav-item--active' : ''}`}>
+            <svg className="adm-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              <path d="m8 12 2.5 2.5L16 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>System Health</span>
+          </Link>
+          <Link to="/admin/profile" onClick={() => setSidebarOpen(false)}
+            className={`adm-nav-item ${activeNav === '/admin/profile' ? 'adm-nav-item--active' : ''}`}>
+            <svg className="adm-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
+              <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <span>Profile</span>
+          </Link>
         </nav>
 
         <button className="adm-logout-btn" onClick={handleLogout}>
@@ -156,6 +189,7 @@ export default function AdminLayout({ children }) {
           </button>
           <h1 className="adm-page-title">{pageLabel}</h1>
           <div className="adm-topbar-right">
+            <ThemeSwitch darkMode={darkMode} onToggle={toggleTheme} />
             <div className="adm-search" ref={searchRef} style={{ position: 'relative' }}>
               <svg className="adm-search-icon" viewBox="0 0 24 24" fill="none">
                 <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2"/>

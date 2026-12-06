@@ -1,7 +1,59 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { formatGrade, escapeHtml } from '../../services/gradePrint';
 import EssayGradingDetails from '../../components/EssayGradingDetails';
+import { downloadActivitySubmission } from '../../services/assessmentFiles';
+
+async function downloadXlsx(filename, sheetName, headers, rows, columnWidths) {
+  const XLSX = await import('xlsx');
+  const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  worksheet['!cols'] = columnWidths.map(wch => ({ wch }));
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+  XLSX.writeFile(workbook, filename, { compression: true });
+}
+
+function filenamePart(value) {
+  return String(value || 'course').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'course';
+}
+
+function printGradePage(title, content) {
+  document.getElementById('grade-print-root')?.remove();
+  const printRoot = document.createElement('section');
+  printRoot.id = 'grade-print-root';
+  printRoot.innerHTML = `
+    <style>
+      #grade-print-root{display:none}
+      @media print{
+        body *{visibility:hidden!important}
+        #grade-print-root,#grade-print-root *{visibility:visible!important}
+        #grade-print-root{display:block!important;position:absolute;inset:0;width:100%;box-sizing:border-box;padding:15mm;background:#fff;color:#333;font:12px system-ui,sans-serif}
+        #grade-print-root h1{font-size:24px;margin:0 0 8px}
+        #grade-print-root .print-meta{color:#555;margin:0 0 8px}
+        #grade-print-root table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:20px}
+        #grade-print-root th,#grade-print-root td{padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ddd}
+        #grade-print-root th{background:#f1f3f5;font-weight:700}
+        #grade-print-root thead{display:table-header-group}
+        #grade-print-root tr{break-inside:avoid}
+        #grade-print-root .grade-high,#grade-print-root .score-high{color:#15803d;font-weight:700}
+        #grade-print-root .grade-fair{color:#b45309;font-weight:700}
+        #grade-print-root .grade-low,#grade-print-root .score-low{color:#dc2626;font-weight:700}
+      }
+    </style>
+    <main><h1>${escapeHtml(title)}</h1>${content}</main>`;
+  document.body.appendChild(printRoot);
+
+  let cleanedUp = false;
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    printRoot.remove();
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  window.setTimeout(cleanup, 60000);
+  window.requestAnimationFrame(() => window.print());
+}
 
 export default function InstructorGradePage() {
   const [courses, setCourses] = useState([]);
@@ -11,6 +63,7 @@ export default function InstructorGradePage() {
   const [submissions, setSubmissions] = useState([]);
   const [gradingSubmission, setGradingSubmission] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [exportingCourseGrades, setExportingCourseGrades] = useState('');
 
   useEffect(() => {
     api.get('/courses')
@@ -38,6 +91,53 @@ export default function InstructorGradePage() {
     } catch (err) { console.error(err); }
   };
 
+  const exportCourseGradesXlsx = async () => {
+    if (!selectedCourse || exportingCourseGrades) return;
+    setExportingCourseGrades('xlsx');
+    try {
+      const response = await api.get(`/courses/${selectedCourse}/grades`);
+      const course = courses.find(item => item.id === selectedCourse);
+      const rows = (response.data.grades || []).map(grade => [
+        `${grade.user?.first_name || ''} ${grade.user?.last_name || ''}`.trim(),
+        grade.user?.email,
+        grade.quiz_average,
+        grade.exam_average,
+        grade.activity_average,
+        grade.overall_grade,
+        grade.remarks,
+      ]);
+      await downloadXlsx(`${filenamePart(course?.name)}-course-grades.xlsx`, 'Course Grades', [
+        'Student Name', 'Email', 'Quiz Average (%)', 'Exam Average (%)',
+        'Activity Average (%)', 'Overall Grade (%)', 'Remarks',
+      ], rows, [26, 34, 18, 18, 22, 20, 24]);
+    } catch (error) {
+      alert(error.response?.data?.message || 'Could not export course grades. Please try again.');
+    } finally {
+      setExportingCourseGrades('');
+    }
+  };
+
+  const exportAssessmentGradesXlsx = async () => {
+    const course = courses.find(item => item.id === selectedCourse);
+    const assessment = assessments.find(item => item.id === selectedAssessment);
+    const rows = submissions.map(submission => [
+      `${submission.user?.first_name || ''} ${submission.user?.last_name || ''}`.trim(),
+      submission.user?.email,
+      submission.attempt_number,
+      submission.percentage,
+      submission.status,
+      submission.submitted_at ? new Date(submission.submitted_at).toLocaleString('en-PH') : '',
+    ]);
+    try {
+      await downloadXlsx(`${filenamePart(course?.name)}-${filenamePart(assessment?.title)}-grades.xlsx`, 'Assessment Grades', [
+        'Student Name', 'Email', 'Attempt', 'Score (%)', 'Status', 'Submitted At',
+      ], rows, [26, 34, 12, 14, 16, 26]);
+    } catch (error) {
+      console.error('Excel export failed:', error);
+      alert('Could not export assessment grades. Please try again.');
+    }
+  };
+
   if (loading) {
     return (
       <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'240px' }}>
@@ -56,44 +156,35 @@ export default function InstructorGradePage() {
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'8px' }}>
           <h3 style={{ fontFamily:'Poppins,sans-serif', fontWeight:700, fontSize:'17px', color:'var(--instr-ink)', margin:0 }}>Course Grades</h3>
           {selectedCourse && (
-            <button
-              className="instr-pill-btn"
-              onClick={async () => {
-                const printWindow = window.open('', '_blank');
-                if (!printWindow) { alert('Please allow popups to print course grades.'); return; }
-                printWindow.document.body.textContent = 'Loading course grades...';
-                const courseName = escapeHtml(courses.find(c => c.id === selectedCourse)?.name || 'Course');
+            <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'flex-end', gap:8 }}>
+              <button className="instr-pill-btn" onClick={exportCourseGradesXlsx} disabled={exportingCourseGrades}>
+                {exportingCourseGrades === 'xlsx' ? 'Preparing Excel...' : 'Export Excel (.xlsx)'}
+              </button>
+              <button
+                className="instr-pill-btn"
+                onClick={async () => {
                 const course = courses.find(c => c.id === selectedCourse);
                 try {
-                  // The window is opened during the click so popup blockers allow it.
                   const res = await api.get(`/courses/${selectedCourse}/grades`);
                   const rows = (res.data.grades || []).map(g =>
                     `<tr><td>${escapeHtml(g.user?.first_name)} ${escapeHtml(g.user?.last_name)}</td><td>${formatGrade(g.quiz_average)}</td><td>${formatGrade(g.exam_average)}</td><td>${formatGrade(g.activity_average)}</td><td class="${g.overall_grade>=75?'grade-high':g.overall_grade>=60?'grade-fair':'grade-low'}">${formatGrade(g.overall_grade)}</td><td>${escapeHtml(g.remarks || '\u2014')}</td></tr>`
                   ).join('');
-                  const html = `<!DOCTYPE html><html><head><title>${courseName} - Course Grades</title>
-                    <style>body{font-family:system-ui,sans-serif;margin:40px;color:#333}h1{font-size:28px;margin-bottom:5px}.meta{color:#666;margin-bottom:20px;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:20px}th{background:#f3f4f6;padding:12px;text-align:left;font-weight:600;border-bottom:2px solid #d1d5db}td{padding:12px;border-bottom:1px solid #e5e7eb}tr:nth-child(even){background:#f9fafb}.grade-high{color:#10b981;font-weight:600}.grade-low{color:#ef4444;font-weight:600}.grade-fair{color:#f59e0b;font-weight:600}</style>
-                    </head><body><h1>${courseName}</h1><div class="meta">${escapeHtml(course?.code)} · ${escapeHtml(course?.section || '')}</div><div class="meta">Printed on: ${new Date().toLocaleString('en-PH')}</div>
-                    <table><thead><tr><th>Student</th><th>Quiz Avg</th><th>Exam Avg</th><th>Activity Avg</th><th>Overall Grade</th><th>Remarks</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
-                  // Write the fetched grades into the already-open print window.
-                  if (printWindow) {
-                    printWindow.document.open();
-                    printWindow.document.write(html);
-                    printWindow.document.close();
-                    printWindow.focus();
-                    setTimeout(() => printWindow.print(), 500);
-                  }
+                  printGradePage(course?.name || 'Course Grades', `
+                    <p class="print-meta">${escapeHtml(course?.code)} · ${escapeHtml(course?.section || '')}</p>
+                    <p class="print-meta">Printed on: ${new Date().toLocaleString('en-PH')}</p>
+                    <table><thead><tr><th>Student</th><th>Quiz Avg</th><th>Exam Avg</th><th>Activity Avg</th><th>Overall Grade</th><th>Remarks</th></tr></thead><tbody>${rows}</tbody></table>`);
                 } catch (err) {
-                  printWindow.close();
                   console.error('Print failed:', err);
                   alert('Failed to load grades for printing. Please try again.');
                 }
-              }}
-            >
-              Print Course Grades
-            </button>
+                }}
+              >
+                Print Course Grades
+              </button>
+            </div>
           )}
         </div>
-        <p style={{ fontFamily:'Inter,sans-serif', fontSize:'14px', color:'var(--instr-muted)', margin:0 }}>Select a course above to view and print final grades.</p>
+        <p style={{ fontFamily:'Inter,sans-serif', fontSize:'14px', color:'var(--instr-muted)', margin:0 }}>Select a course above to view, export, or print final grades.</p>
       </div>
 
       {/* Filters row */}
@@ -112,26 +203,23 @@ export default function InstructorGradePage() {
           </select>
         </div>
         {selectedAssessment && (
-          <button className="instr-pill-btn" style={{ marginLeft:'auto' }}
+          <>
+          <button className="instr-pill-btn" style={{ marginLeft:'auto' }} onClick={exportAssessmentGradesXlsx}>
+            Export Excel (.xlsx)
+          </button>
+          <button className="instr-pill-btn"
             onClick={() => {
-              const courseName = escapeHtml(courses.find(c=>c.id===selectedCourse)?.name||'Course');
-              const assessmentName = escapeHtml(assessments.find(a=>a.id===selectedAssessment)?.title||'Assessment');
-              const printWindow = window.open('','_blank');
-              if (!printWindow) { alert('Please allow popups to print grades.'); return; }
-              const html = `<!DOCTYPE html><html><head><title>${courseName} - ${assessmentName}</title>
-                <style>body{font-family:system-ui,sans-serif;margin:40px;color:#333}h1{font-size:24px}table{width:100%;border-collapse:collapse;margin-top:20px}th{background:#f3f4f6;padding:12px;text-align:left;font-weight:600;border-bottom:2px solid #d1d5db}td{padding:12px;border-bottom:1px solid #e5e7eb}.score-high{color:#10b981;font-weight:600}.score-low{color:#ef4444;font-weight:600}</style>
-                </head><body><h1>${courseName}</h1><div style="color:#666;font-size:14px;margin-bottom:20px">Assessment: ${assessmentName} · Printed: ${new Date().toLocaleString('en-PH')}</div>
-                <table><thead><tr><th>Student</th><th>Attempt</th><th>Score</th><th>Status</th><th>Submitted</th></tr></thead>
-                <tbody>${submissions.map(sub=>`<tr><td>${escapeHtml(sub.user?.first_name)} ${escapeHtml(sub.user?.last_name)}</td><td>#${sub.attempt_number}</td><td class="${sub.percentage>=75?'score-high':'score-low'}">${sub.percentage!=null?sub.percentage+'%':'—'}</td><td>${sub.status}</td><td>${sub.submitted_at?new Date(sub.submitted_at).toLocaleDateString('en-PH'):'—'}</td></tr>`).join('')}
-                </tbody></table></body></html>`;
-              printWindow.document.write(html);
-              printWindow.document.close();
-              printWindow.focus();
-              printWindow.print();
+              const courseName = courses.find(c => c.id === selectedCourse)?.name || 'Course';
+              const assessment = assessments.find(a => a.id === selectedAssessment);
+              const rows = submissions.map(sub => `<tr><td>${escapeHtml(sub.user?.first_name)} ${escapeHtml(sub.user?.last_name)}</td><td>#${sub.attempt_number}</td><td class="${sub.percentage >= 75 ? 'score-high' : 'score-low'}">${sub.percentage != null ? `${sub.percentage}%` : '\u2014'}</td><td>${escapeHtml(sub.status)}</td><td>${sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('en-PH') : '\u2014'}</td></tr>`).join('');
+              printGradePage(`${courseName} — ${assessment?.title || 'Assessment'}`, `
+                <p class="print-meta">Assessment results · Printed: ${new Date().toLocaleString('en-PH')}</p>
+                <table><thead><tr><th>Student</th><th>Attempt</th><th>Score</th><th>Status</th><th>Submitted</th></tr></thead><tbody>${rows}</tbody></table>`);
             }}
           >
             Print Grades
           </button>
+          </>
         )}
       </div>
 
@@ -139,6 +227,7 @@ export default function InstructorGradePage() {
       {gradingSubmission && (
         <GradingPanel
           submission={gradingSubmission}
+          fileActivity={assessments.some(item => item.id === selectedAssessment && item.type === 'individual_activity' && item.file_path)}
           courseId={selectedCourse}
           assessmentId={selectedAssessment}
           onClose={() => setGradingSubmission(null)}
@@ -174,7 +263,7 @@ export default function InstructorGradePage() {
                     <td>
                       {sub.percentage != null
                         ? <span style={{ fontWeight:700, color: sub.percentage >= 75 ? '#15803d' : '#dc2626' }}>{sub.percentage}%</span>
-                        : <span style={{ color:'var(--instr-muted)' }}>—</span>
+                        : <span style={{ color:'var(--instr-muted)' }}>â€”</span>
                       }
                     </td>
                     <td>
@@ -183,7 +272,7 @@ export default function InstructorGradePage() {
                       </span>
                     </td>
                     <td style={{ fontSize:'13px', color:'var(--instr-muted)' }}>
-                      {sub.submitted_at ? new Date(sub.submitted_at).toLocaleString('en-PH') : '—'}
+                      {sub.submitted_at ? new Date(sub.submitted_at).toLocaleString('en-PH') : 'â€”'}
                     </td>
                     <td style={{ textAlign:'right' }}>
                       <button onClick={() => openGrading(sub)} className="instr-link-action">
@@ -203,8 +292,10 @@ export default function InstructorGradePage() {
   );
 }
 
-function GradingPanel({ submission, courseId, assessmentId, onClose, onGraded }) {
+function GradingPanel({ submission, fileActivity, courseId, assessmentId, onClose, onGraded }) {
   const [grades, setGrades] = useState({});
+  const [activityScore, setActivityScore] = useState(submission.percentage ?? '');
+  const [activityFeedback, setActivityFeedback] = useState(submission.ai_feedback || '');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -221,7 +312,13 @@ function GradingPanel({ submission, courseId, assessmentId, onClose, onGraded })
       .filter(([, g]) => g.points_earned !== '' && g.points_earned !== null)
       .map(([qId, g]) => ({ question_id: parseInt(qId), points_earned: parseFloat(g.points_earned), ai_feedback: g.ai_feedback || null, ...(g.criterion_scores ? { criterion_scores: g.criterion_scores } : {}) }));
     try {
-      await api.put(`/courses/${courseId}/assessments/${assessmentId}/submissions/${submission.id}/grade`, { grades: gradeArray });
+      if (fileActivity) {
+        await api.put(`/courses/${courseId}/assessments/${assessmentId}/submissions/${submission.id}/grade-activity`, {
+          score: Number(activityScore), feedback: activityFeedback,
+        });
+      } else {
+        await api.put(`/courses/${courseId}/assessments/${assessmentId}/submissions/${submission.id}/grade`, { grades: gradeArray });
+      }
       onGraded();
     } catch (err) { alert(err.response?.data?.message || 'Failed to save grades.'); }
     finally { setSaving(false); }
@@ -238,17 +335,29 @@ function GradingPanel({ submission, courseId, assessmentId, onClose, onGraded })
       </div>
 
       <div style={{ display:'flex', flexDirection:'column', gap:'14px' }}>
+        {fileActivity && <div className="instr-panel" style={{ padding: '16px' }}>
+          <p style={{ color: 'var(--instr-ink)', margin: '0 0 12px' }}>Submitted file: {submission.original_filename || 'Activity work'}</p>
+          {submission.file_path && <button type="button" className="instr-outline-btn" onClick={() => downloadActivitySubmission(courseId, assessmentId, submission).catch(() => alert('Could not download the submitted file.'))}>Download student work</button>}
+          <div style={{ marginTop: 14 }}>
+            <label className="instr-form-label">Score (0–100)</label>
+            <input type="number" min="0" max="100" step="0.01" value={activityScore} onChange={event => setActivityScore(event.target.value)} className="instr-form-input" />
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <label className="instr-form-label">Feedback</label>
+            <textarea value={activityFeedback} onChange={event => setActivityFeedback(event.target.value)} className="instr-form-input" rows={3} />
+          </div>
+        </div>}
         {submission.answers?.map((answer, idx) => (
           <div key={answer.id} className="instr-panel" style={{ padding:'16px' }}>
             <p style={{ fontFamily:'Poppins,sans-serif', fontWeight:600, fontSize:'14.5px', color:'var(--instr-ink)', margin:'0 0 4px' }}>Q{idx+1}: {answer.question?.question_text}</p>
-            <p style={{ fontSize:'12px', color:'var(--instr-muted)', margin:'0 0 10px' }}>{answer.question?.type?.replace('_',' ')} · {answer.question?.points} pts max</p>
+            <p style={{ fontSize:'12px', color:'var(--instr-muted)', margin:'0 0 10px' }}>{answer.question?.type?.replace('_',' ')} Â· {answer.question?.points} pts max</p>
             <div style={{ background:'var(--instr-bg)', borderRadius:'8px', padding:'10px 14px', marginBottom:'10px' }}>
               <p style={{ fontSize:'12px', color:'var(--instr-muted)', marginBottom:'4px' }}>Student's answer:</p>
               <p style={{ fontSize:'14px', color:'var(--instr-ink)', margin:0 }}>{answer.answer_text || '(no answer)'}</p>
             </div>
             {answer.is_correct !== null && (
               <p style={{ fontSize:'12px', fontWeight:600, color: answer.is_correct ? '#15803d' : '#dc2626', marginBottom:'10px' }}>
-                Auto-graded: {answer.is_correct ? '✓ Correct' : '✗ Incorrect'}
+                Auto-graded: {answer.is_correct ? 'âœ“ Correct' : 'âœ— Incorrect'}
               </p>
             )}
             <EssayGradingDetails answer={answer} grade={grades[answer.question_id]} onChange={patch => setGrades(prev => ({ ...prev, [answer.question_id]: { ...prev[answer.question_id], ...patch } }))} />
@@ -273,7 +382,7 @@ function GradingPanel({ submission, courseId, assessmentId, onClose, onGraded })
       </div>
 
       <div style={{ display:'flex', gap:'10px', marginTop:'16px' }}>
-        <button onClick={handleSubmitGrades} disabled={saving} className="instr-pill-btn">{saving ? 'Saving...' : 'Save Grades'}</button>
+        <button onClick={handleSubmitGrades} disabled={saving || (fileActivity && (activityScore === '' || !submission.file_path))} className="instr-pill-btn">{saving ? 'Saving...' : 'Save Grades'}</button>
         <button onClick={onClose} className="instr-outline-btn">Cancel</button>
       </div>
     </div>

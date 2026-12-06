@@ -114,11 +114,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // --- ASSESSMENTS ---
     Route::get('/courses/{course}/assessments', [AssessmentController::class, 'index']);
+    Route::get('/courses/{course}/test-bank/sources', [AssessmentController::class, 'testBankSources']);
     Route::post('/courses/{course}/assessments', [AssessmentController::class, 'store']);
     Route::get('/courses/{course}/assessments/{assessment}', [AssessmentController::class, 'show']);
     Route::put('/courses/{course}/assessments/{assessment}', [AssessmentController::class, 'update']);
     Route::delete('/courses/{course}/assessments/{assessment}', [AssessmentController::class, 'destroy']);
     Route::post('/courses/{course}/assessments/{assessment}/upload-file', [AssessmentController::class, 'uploadFile']);
+    Route::get('/courses/{course}/assessments/{assessment}/file/download', [AssessmentController::class, 'downloadFile']);
     Route::post('/courses/{course}/assessments/{assessment}/import-pdf', [AssessmentController::class, 'importPdf']);
     Route::post('/courses/{course}/upload-reference-text', [AssessmentController::class, 'uploadReferenceText']);
     Route::post('/courses/{course}/assessments/{assessment}/release-scores', [AssessmentController::class, 'releaseScores']);
@@ -130,6 +132,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- QUESTIONS ---
     Route::post('/courses/{course}/assessments/{assessment}/questions', [AssessmentController::class, 'addQuestion']);
     Route::post('/courses/{course}/assessments/{assessment}/questions/bulk', [AssessmentController::class, 'addQuestionsBulk']);
+    Route::post('/courses/{course}/assessments/{assessment}/question-bank', [AssessmentController::class, 'importQuestionBank']);
     Route::post('/courses/{course}/assessments/{assessment}/generate-quiz-draft', [AssessmentController::class, 'generateQuizDraft'])->middleware('throttle:4,1');
     Route::put('/courses/{course}/assessments/{assessment}/questions/{question}', [AssessmentController::class, 'updateQuestion']);
     Route::delete('/courses/{course}/assessments/{assessment}/questions/{question}', [AssessmentController::class, 'deleteQuestion']);
@@ -142,10 +145,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // --- SUBMISSIONS & GRADING ---
     Route::post('/courses/{course}/assessments/{assessment}/start', [SubmissionController::class, 'start']);
+    Route::post('/courses/{course}/assessments/{assessment}/lock', [SubmissionController::class, 'lockAttempt']);
+    Route::post('/courses/{course}/assessments/{assessment}/unlock', [SubmissionController::class, 'unlockAttempt']);
     Route::put('/courses/{course}/assessments/{assessment}/autosave', [SubmissionController::class, 'autosave']);
     Route::post('/courses/{course}/assessments/{assessment}/submit', [SubmissionController::class, 'submit']);
+    Route::post('/courses/{course}/assessments/{assessment}/submit-activity', [SubmissionController::class, 'submitActivity']);
     Route::get('/courses/{course}/assessments/{assessment}/submissions', [SubmissionController::class, 'index']);
     Route::get('/courses/{course}/assessments/{assessment}/submissions/{submission}', [SubmissionController::class, 'show']);
+    Route::get('/courses/{course}/assessments/{assessment}/submissions/{submission}/file/download', [SubmissionController::class, 'downloadActivityFile']);
+    Route::put('/courses/{course}/assessments/{assessment}/submissions/{submission}/grade-activity', [SubmissionController::class, 'gradeActivity']);
     Route::put('/courses/{course}/assessments/{assessment}/submissions/{submission}/grade', [SubmissionController::class, 'grade']);
 
     // --- ANNOUNCEMENTS ---
@@ -316,6 +324,27 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/ai/chatbot', [AiController::class, 'chatbot']);
     Route::get('/ai/materials/{material}/context', [AiController::class, 'materialContext']);
 
+    // --- INSTRUCTOR DASHBOARD ---
+    Route::get('/instructor/submissions/recent', function (Request $request) {
+        $user = $request->user();
+        if (! $user->isInstructor() && ! $user->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $courseIds = \App\Models\Course::where('instructor_id', $user->id)->select('id');
+        $submissions = \App\Models\Submission::whereHas('assessment', fn ($query) => $query->whereIn('course_id', $courseIds))
+            ->with(['user:id,first_name,last_name', 'assessment:id,total_points'])
+            ->orderByDesc('submitted_at')->orderByDesc('id')->limit(5)->get();
+
+        return response()->json(['submissions' => $submissions->map(fn ($submission) => [
+            'id' => $submission->id,
+            'student_name' => trim(($submission->user?->first_name ?? '') . ' ' . ($submission->user?->last_name ?? '')),
+            'score' => $submission->score,
+            'total' => $submission->total_points ?? $submission->assessment?->total_points,
+            'status' => $submission->status === 'graded' ? 'Reviewed' : 'Pending',
+        ])->values()]);
+    });
+
     // --- INSTRUCTOR STATS ---
     Route::get('/instructor/stats', function (\Illuminate\Http\Request $request) {
         $user = $request->user();
@@ -442,7 +471,9 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // --- ADMIN USER MANAGEMENT ---
+    Route::get('/admin/system-health', \App\Http\Controllers\AdminSystemHealthController::class);
     Route::get('/admin/reports', [\App\Http\Controllers\AdminReportController::class, 'index']);
+    Route::get('/admin/activity-logs', [\App\Http\Controllers\AdminActivityLogController::class, 'index']);
     Route::get('/admin/users', [AdminController::class, 'listUsers']);
     Route::post('/admin/users', [AdminController::class, 'createUser']);
     Route::put('/admin/users/{user}', [AdminController::class, 'updateUser']);

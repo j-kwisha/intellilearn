@@ -1,5 +1,5 @@
 import unittest
-from chat_intents import matches_keyword
+from chat_intents import matches_keyword, parse_scope_marker
 
 
 class ChatIntentTests(unittest.TestCase):
@@ -17,6 +17,16 @@ class ChatIntentTests(unittest.TestCase):
         self.assertFalse(matches_keyword('Explain cybersecurity and privacy.', 'ty'))
         self.assertFalse(matches_keyword('Show the programming framework.', 'ram'))
         self.assertTrue(matches_keyword('Thanks, that helps.', 'thanks'))
+
+    def test_scope_marker_is_removed_and_sets_false(self):
+        text, in_scope = parse_scope_marker('[OUT_OF_SCOPE] This is outside my educational coverage.')
+        self.assertEqual(text, 'This is outside my educational coverage.')
+        self.assertFalse(in_scope)
+
+    def test_regular_answers_remain_in_scope(self):
+        text, in_scope = parse_scope_marker('A confusion matrix summarizes classification outcomes.')
+        self.assertEqual(text, 'A confusion matrix summarizes classification outcomes.')
+        self.assertTrue(in_scope)
 
 
 if __name__ == '__main__':

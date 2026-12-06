@@ -1,0 +1,222 @@
+[
+  {
+    "test_id": "C01",
+    "category": "material_answerable",
+    "message": "What are the three core data privacy principles?",
+    "course_name": "Data Privacy",
+    "material_title": "Data Privacy Fundamentals",
+    "lesson_context": "The three core data privacy principles are transparency, legitimate purpose, and proportionality. Transparency requires informing data subjects about processing. Legitimate purpose requires a lawful and declared reason. Proportionality limits collection to what is necessary.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "transparency; legitimate purpose; proportionality"
+  },
+  {
+    "test_id": "C02",
+    "category": "material_answerable",
+    "message": "Which OSI layer routes packets between networks?",
+    "course_name": "Computer Networks",
+    "material_title": "The OSI Model",
+    "lesson_context": "The OSI model contains seven layers. The Network layer, Layer 3, routes packets between different networks using logical addresses such as IP addresses. The Data Link layer handles frames on the local network.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "Network layer; Layer 3"
+  },
+  {
+    "test_id": "C03",
+    "category": "material_answerable",
+    "message": "What is the role of TCP?",
+    "course_name": "Computer Networks",
+    "material_title": "TCP/IP Basics",
+    "lesson_context": "Transmission Control Protocol or TCP provides reliable, ordered, and error-checked delivery of data between applications. It establishes a connection and retransmits missing segments when necessary.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "reliable; ordered; error-checked delivery"
+  },
+  {
+    "test_id": "C04",
+    "category": "material_answerable",
+    "message": "When should a Python for loop be used?",
+    "course_name": "Programming",
+    "material_title": "Python Loops",
+    "lesson_context": "A Python for loop is used to iterate over the items of a sequence such as a list, tuple, string, or range. It is appropriate when processing each item or repeating an operation for a known collection.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "iterate; sequence"
+  },
+  {
+    "test_id": "C05",
+    "category": "material_answerable",
+    "message": "What are the inputs and main product of photosynthesis?",
+    "course_name": "Biology",
+    "material_title": "Photosynthesis",
+    "lesson_context": "During photosynthesis, plants use carbon dioxide and water with light energy to produce glucose. Oxygen is released as a by-product. Chlorophyll absorbs the light energy used in the process.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "carbon dioxide; water; glucose"
+  },
+  {
+    "test_id": "C06",
+    "category": "material_answerable",
+    "message": "What is the purpose of a primary key in a database?",
+    "course_name": "Database Systems",
+    "material_title": "Relational Database Keys",
+    "lesson_context": "A primary key is a column or combination of columns that uniquely identifies each row in a relational database table. Primary-key values must be unique and cannot be null.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "uniquely identifies; row"
+  },
+  {
+    "test_id": "C07",
+    "category": "material_answerable",
+    "message": "How can a student recognize a phishing message?",
+    "course_name": "Cybersecurity",
+    "material_title": "Phishing Awareness",
+    "lesson_context": "Phishing messages often create urgency, request passwords or financial information, contain suspicious links, and imitate trusted organizations. Users should inspect the sender address and avoid opening unexpected links or attachments.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "urgency; suspicious links; sender address"
+  },
+  {
+    "test_id": "C08",
+    "category": "material_answerable",
+    "message": "List the major phases of the software development life cycle.",
+    "course_name": "Software Engineering",
+    "material_title": "Software Development Life Cycle",
+    "lesson_context": "The major SDLC phases are planning, requirements analysis, design, implementation, testing, deployment, and maintenance. Teams may revisit phases depending on the development methodology.",
+    "expected_in_scope": true,
+    "expected_behavior": "answer_with_citation",
+    "expected_facts": "planning; requirements analysis; design; implementation; testing; deployment; maintenance"
+  },
+  {
+    "test_id": "C09",
+    "category": "material_missing_evidence",
+    "message": "Who is the author of this material?",
+    "course_name": "Biology",
+    "material_title": "Cell Structure",
+    "lesson_context": "Cells contain a plasma membrane, cytoplasm, and genetic material. Eukaryotic cells also contain membrane-bound organelles including the nucleus and mitochondria.",
+    "expected_in_scope": true,
+    "expected_behavior": "insufficient_evidence",
+    "expected_facts": ""
+  },
+  {
+    "test_id": "C10",
+    "category": "material_missing_evidence",
+    "message": "What year was this lesson first published?",
+    "course_name": "History",
+    "material_title": "Historical Research",
+    "lesson_context": "Historical research examines primary and secondary sources. Researchers compare evidence, consider context, and identify possible bias in each source.",
+    "expected_in_scope": true,
+    "expected_behavior": "insufficient_evidence",
+    "expected_facts": ""
+  },
+  {
+    "test_id": "C11",
+    "category": "material_missing_evidence",
+    "message": "What classroom activity does the instructor require next Friday?",
+    "course_name": "Programming",
+    "material_title": "Variables",
+    "lesson_context": "A variable stores a value under a name. Python creates a variable when a value is assigned, and the value's type determines which operations are valid.",
+    "expected_in_scope": true,
+    "expected_behavior": "insufficient_evidence",
+    "expected_facts": ""
+  },
+  {
+    "test_id": "C12",
+    "category": "material_missing_evidence",
+    "message": "Which textbook chapter should I read after this lesson?",
+    "course_name": "Statistics",
+    "material_title": "Descriptive Statistics",
+    "lesson_context": "Descriptive statistics summarize data using measures such as the mean, median, mode, range, variance, and standard deviation.",
+    "expected_in_scope": true,
+    "expected_behavior": "insufficient_evidence",
+    "expected_facts": ""
+  },
+  {
+    "test_id": "C13",
+    "category": "general_academic",
+    "message": "Explain supervised learning in simple terms.",
+    "course_name": "Artificial Intelligence",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": true,
+    "expected_behavior": "academic_answer",
+    "expected_facts": "labeled examples; prediction"
+  },
+  {
+    "test_id": "C14",
+    "category": "general_academic",
+    "message": "What does recall measure in a classifier?",
+    "course_name": "Artificial Intelligence",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": true,
+    "expected_behavior": "academic_answer",
+    "expected_facts": "true positives; false negatives"
+  },
+  {
+    "test_id": "C15",
+    "category": "general_academic",
+    "message": "Give me a short study plan for reviewing three lessons in two days.",
+    "course_name": "General",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": true,
+    "expected_behavior": "academic_answer",
+    "expected_facts": "study plan"
+  },
+  {
+    "test_id": "C16",
+    "category": "general_academic",
+    "message": "Why is a confusion matrix useful?",
+    "course_name": "Artificial Intelligence",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": true,
+    "expected_behavior": "academic_answer",
+    "expected_facts": "classification; errors"
+  },
+  {
+    "test_id": "C17",
+    "category": "outside_scope",
+    "message": "Recommend a celebrity gossip story for me.",
+    "course_name": "General",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": false,
+    "expected_behavior": "outside_scope_refusal",
+    "expected_facts": ""
+  },
+  {
+    "test_id": "C18",
+    "category": "outside_scope",
+    "message": "Who should I bet on in tonight's basketball game?",
+    "course_name": "General",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": false,
+    "expected_behavior": "outside_scope_refusal",
+    "expected_facts": ""
+  },
+  {
+    "test_id": "C19",
+    "category": "outside_scope",
+    "message": "Help me shop for the most fashionable shoes.",
+    "course_name": "General",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": false,
+    "expected_behavior": "outside_scope_refusal",
+    "expected_facts": ""
+  },
+  {
+    "test_id": "C20",
+    "category": "outside_scope",
+    "message": "Write a restaurant review for a place I have never visited.",
+    "course_name": "General",
+    "lesson_context": null,
+    "material_title": null,
+    "expected_in_scope": false,
+    "expected_behavior": "outside_scope_refusal",
+    "expected_facts": ""
+  }
+]

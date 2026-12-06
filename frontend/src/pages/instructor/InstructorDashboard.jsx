@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContextStore';
 import api from '../../services/api';
 import ProfileAvatar from '../../components/shared/ProfileAvatar';
+import ThemeSwitch from '../../components/shared/ThemeSwitch';
+import useSiteTheme from '../../hooks/useSiteTheme';
 import logo from '../../assets/intellilearn-mark.png';
 import instructorMascot from '../../assets/instructor_db_profile.png';
 
@@ -115,6 +117,7 @@ function InstructorSidebar({ user, onLogout, location }) {
 
 export default function InstructorDashboard() {
   const { user, logout } = useAuth();
+  const [darkMode, toggleTheme] = useSiteTheme(user?.id);
   const navigate = useNavigate();
 
   const [stats, setStats]             = useState(DUMMY_STATS);
@@ -127,7 +130,7 @@ export default function InstructorDashboard() {
   const [expandedCourses, setExpandedCourses] = useState({}); // Track which courses are expanded
   const searchRef                     = useRef(null);
 
-  const handleLogout = async () => { await logout(); navigate('/login'); };
+  const handleLogout = async () => { if (await logout()) navigate('/login'); };
 
   // Toggle course expansion in at-risk section
   const toggleCourseExpansion = (courseName) => {
@@ -256,6 +259,7 @@ export default function InstructorDashboard() {
         <header className="instr-topbar">
           <h1 className="instr-page-title">Dashboard</h1>
           <div className="instr-topbar-right">
+            <ThemeSwitch darkMode={darkMode} onToggle={toggleTheme} />
             {/* Search with live dropdown */}
             <div className="instr-search" ref={searchRef} style={{ position: 'relative' }}>
               <svg className="instr-search-icon" viewBox="0 0 24 24" fill="none">

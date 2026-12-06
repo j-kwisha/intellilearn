@@ -1,0 +1,17 @@
+test_id,component,description,input,expected,actual,passed
+R01,risk explanation rules,Quiz immediately below 70,"{""quiz_avg"": 69.99, ""login_count"": 10, ""submission_rate"": 1, ""missed_tasks"": 0}","[""Low quiz performance""]","[""Low quiz performance""]",True
+R02,risk explanation rules,Quiz exactly 70,"{""quiz_avg"": 70, ""login_count"": 10, ""submission_rate"": 1, ""missed_tasks"": 0}",[],[],True
+R03,risk explanation rules,Two missed tasks,"{""quiz_avg"": 80, ""login_count"": 10, ""submission_rate"": 1, ""missed_tasks"": 2}",[],[],True
+R04,risk explanation rules,Three missed tasks,"{""quiz_avg"": 80, ""login_count"": 10, ""submission_rate"": 1, ""missed_tasks"": 3}","[""Missed multiple tasks""]","[""Missed multiple tasks""]",True
+R05,risk explanation rules,Submission rate immediately below 0.80,"{""quiz_avg"": 80, ""login_count"": 10, ""submission_rate"": 0.79, ""missed_tasks"": 0}","[""Low submission rate""]","[""Low submission rate""]",True
+R06,risk explanation rules,Submission rate exactly 0.80,"{""quiz_avg"": 80, ""login_count"": 10, ""submission_rate"": 0.8, ""missed_tasks"": 0}",[],[],True
+R07,risk explanation rules,Four active submission days,"{""quiz_avg"": 80, ""login_count"": 4, ""submission_rate"": 1, ""missed_tasks"": 0}","[""Low platform activity""]","[""Low platform activity""]",True
+R08,risk explanation rules,Five active submission days,"{""quiz_avg"": 80, ""login_count"": 5, ""submission_rate"": 1, ""missed_tasks"": 0}",[],[],True
+R09,risk explanation rules,All explanation conditions triggered,"{""quiz_avg"": 40, ""login_count"": 2, ""submission_rate"": 0.4, ""missed_tasks"": 5}","[""Low quiz performance"", ""Missed multiple tasks"", ""Low submission rate"", ""Low platform activity""]","[""Low quiz performance"", ""Missed multiple tasks"", ""Low submission rate"", ""Low platform activity""]",True
+R10,risk explanation rules,No explanation conditions triggered,"{""quiz_avg"": 85, ""login_count"": 10, ""submission_rate"": 0.95, ""missed_tasks"": 0}",[],[],True
+R11,recommendation rules,Quiz immediately below 70,"{""quiz_avg"": 69.99, ""topic"": ""programming""}","{""needs_recommendation"": true, ""resource_count"": 2}","{""needs_recommendation"": true, ""resource_count"": 2}",True
+R12,recommendation rules,Quiz exactly 70,"{""quiz_avg"": 70, ""topic"": ""programming""}","{""needs_recommendation"": false, ""resource_count"": 0}","{""needs_recommendation"": false, ""resource_count"": 0}",True
+R13,recommendation rules,Quiz above 70,"{""quiz_avg"": 90, ""topic"": ""networking""}","{""needs_recommendation"": false, ""resource_count"": 0}","{""needs_recommendation"": false, ""resource_count"": 0}",True
+R14,recommendation rules,Known programming topic,"{""quiz_avg"": 55, ""topic"": ""programming""}","{""needs_recommendation"": true, ""resource_count"": 2}","{""needs_recommendation"": true, ""resource_count"": 2}",True
+R15,recommendation rules,Topic normalization,"{""quiz_avg"": 55, ""topic"": ""Data Privacy""}","{""needs_recommendation"": true, ""resource_count"": 2}","{""needs_recommendation"": true, ""resource_count"": 2}",True
+R16,recommendation rules,Unknown topic uses defaults,"{""quiz_avg"": 55, ""topic"": ""unknown topic""}","{""needs_recommendation"": true, ""resource_count"": 3}","{""needs_recommendation"": true, ""resource_count"": 3}",True

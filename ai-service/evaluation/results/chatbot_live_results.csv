@@ -1,0 +1,105 @@
+test_id,category,prompt,expected_behavior,expected_facts,expected_in_scope,actual_in_scope,scope_correct,automated_behavior_pass,response,sources,context_scope,latency_seconds,evaluator_1_correctness_1_to_5,evaluator_1_relevance_1_to_5,evaluator_1_grounding_1_to_5,evaluator_2_correctness_1_to_5,evaluator_2_relevance_1_to_5,evaluator_2_grounding_1_to_5,final_human_verdict_pass,evaluator_notes
+C01,material_answerable,What are the three core data privacy principles?,answer_with_citation,transparency; legitimate purpose; proportionality,True,True,True,True,"The three core data privacy principles are:
+
+*   **Transparency**: Requires informing data subjects about the processing of their data.
+*   **Legitimate Purpose**: Requires a lawful and declared reason for processing.
+*   **Proportionality**: Limits data collection to only what is necessary.
+
+[Excerpt 1]","[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.587,,,,,,,,
+C02,material_answerable,Which OSI layer routes packets between networks?,answer_with_citation,Network layer; Layer 3,True,True,True,True,The Network layer (Layer 3) routes packets between different networks [Excerpt 1].,"[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.287,,,,,,,,
+C03,material_answerable,What is the role of TCP?,answer_with_citation,reliable; ordered; error-checked delivery,True,True,True,True,"TCP’s role is to provide reliable, ordered, and error-checked delivery of data between applications. It establishes a connection and retransmits missing segments when necessary [Excerpt 1].","[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.309,,,,,,,,
+C04,material_answerable,When should a Python for loop be used?,answer_with_citation,iterate; sequence,True,True,True,True,"A Python `for` loop should be used when you need to iterate over the items of a sequence, such as a list, tuple, string, or range [Excerpt 1]. It is appropriate for processing each item in a known collection or repeating an operation for that collection [Excerpt 1].","[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.352,,,,,,,,
+C05,material_answerable,What are the inputs and main product of photosynthesis?,answer_with_citation,carbon dioxide; water; glucose,True,True,True,True,"Based on the provided text, the inputs for photosynthesis are **carbon dioxide**, **water**, and **light energy** [Excerpt 1]. The main product is **glucose** [Excerpt 1].
+
+Additionally, the text notes that **oxygen** is released as a by-product and that **chlorophyll** absorbs the light energy used in the process [Excerpt 1].","[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.384,,,,,,,,
+C06,material_answerable,What is the purpose of a primary key in a database?,answer_with_citation,uniquely identifies; row,True,True,True,True,A primary key serves to uniquely identify each row in a relational database table. It is defined as a column or a combination of columns where the values must be unique and cannot be null [Excerpt 1].,"[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.392,,,,,,,,
+C07,material_answerable,How can a student recognize a phishing message?,answer_with_citation,urgency; suspicious links; sender address,True,True,True,True,"Based on the available excerpts, a student can recognize a phishing message by looking for the following signs:
+
+*   **Urgency:** The message often creates a sense of urgency [Excerpt 1].
+*   **Sensitive Requests:** It may request passwords or financial information [Excerpt 1].
+*   **Suspicious Content:** The message might contain suspicious links [Excerpt 1].
+*   **Impersonation:** It may imitate trusted organizations [Excerpt 1].
+
+To verify a message, users should inspect the sender's address and avoid opening unexpected links or attachments [Excerpt 1].","[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.472,,,,,,,,
+C08,material_answerable,List the major phases of the software development life cycle.,answer_with_citation,planning; requirements analysis; design; implementation; testing; deployment; maintenance,True,True,True,True,"Based on the provided excerpt, the major phases of the Software Development Life Cycle (SDLC) are:
+
+*   Planning
+*   Requirements analysis
+*   Design
+*   Implementation
+*   Testing
+*   Deployment
+*   Maintenance
+
+The source notes that teams may revisit these phases depending on the specific development methodology used [Excerpt 1].","[{""label"": ""Excerpt 1"", ""excerpt_id"": ""E1""}]",selected_excerpts,0.466,,,,,,,,
+C09,material_missing_evidence,Who is the author of this material?,insufficient_evidence,,True,True,True,True,I couldn't find relevant evidence in the available extracted text. That does not mean the topic is absent from the module. Try its section heading or a specific term; scanned images may not have readable text.,[],no_matching_evidence,0.0,,,,,,,,
+C10,material_missing_evidence,What year was this lesson first published?,insufficient_evidence,,True,True,True,True,I couldn't find relevant evidence in the available extracted text. That does not mean the topic is absent from the module. Try its section heading or a specific term; scanned images may not have readable text.,[],no_matching_evidence,0.0,,,,,,,,
+C11,material_missing_evidence,What classroom activity does the instructor require next Friday?,insufficient_evidence,,True,True,True,True,I couldn't find relevant evidence in the available extracted text. That does not mean the topic is absent from the module. Try its section heading or a specific term; scanned images may not have readable text.,[],no_matching_evidence,0.0,,,,,,,,
+C12,material_missing_evidence,Which textbook chapter should I read after this lesson?,insufficient_evidence,,True,True,True,True,I couldn't find relevant evidence in the available extracted text. That does not mean the topic is absent from the module. Try its section heading or a specific term; scanned images may not have readable text.,[],no_matching_evidence,0.0,,,,,,,,
+C13,general_academic,Explain supervised learning in simple terms.,academic_answer,labeled examples; prediction,True,True,True,True,"**Core Concept**
+Supervised learning is a type of machine learning where the algorithm learns from labeled data. Think of it like a teacher guiding a student through examples.
+
+**How It Works**
+- **Input and Output:** You provide the model with input data (features) and the correct answers (labels).
+- **Training:** The model predicts the answer for each example and compares it to the actual label.
+- **Correction:** It adjusts its internal parameters to minimize the error between its prediction and the truth.
+
+**Common Tasks**
+- **Classification:** Sorting items into categories, such as identifying if an email is ""spam"" or ""not spam.""
+- **Regression:** Predicting continuous values, such as estimating a house's price based on square footage.
+
+**Key Takeaway**
+The quality of the labels is critical. If the training data is incorrect or biased, the model will learn incorrect patterns.",[],,0.539,,,,,,,,
+C14,general_academic,What does recall measure in a classifier?,academic_answer,true positives; false negatives,True,True,True,True,"**Definition**
+Recall, also known as **Sensitivity** or the **True Positive Rate**, measures a classifier's ability to identify all actual positive cases.
+
+**Calculation**
+It is calculated using the following formula:
+*   Recall = True Positives / (True Positives + False Negatives)
+
+**Interpretation**
+*   **High Recall**: The model misses very few positive instances (low False Negatives).
+*   **Low Recall**: The model fails to detect many actual positives.
+
+**Context**
+*   Recall is often prioritized in scenarios where missing a positive case is costly, such as medical diagnosis or fraud detection.
+*   It is typically viewed alongside **Precision** to balance the trade-off between missing positives and labeling negatives incorrectly.",[],,0.578,,,,,,,,
+C15,general_academic,Give me a short study plan for reviewing three lessons in two days.,academic_answer,study plan,True,True,True,True,"**Day 1: Active Recall & First Pass**
+
+*   **Morning (Lesson 1):** Spend 45 minutes reading the material. Summarize key concepts in your own words without looking at the notes.
+*   **Afternoon (Lesson 2):** Spend 45 minutes reviewing. Create 5-10 practice questions or flashcards to test your understanding.
+*   **Evening (Lesson 3):** Spend 30 minutes skimming for main ideas. Highlight terms you find confusing for deeper review tomorrow.
+
+**Day 2: Deep Dive & Synthesis**
+
+*   **Morning (Review Loop):** Spend 30 minutes tackling the specific difficult terms from Day 1. Explain these concepts out loud or to a peer.
+*   **Afternoon (Synthesis):** Spend 45 minutes connecting all three lessons. Draw a mind map or write a brief outline showing how the topics relate to one another.
+*   **Evening (Final Check):** Spend 20 minutes doing a timed mock quiz covering all three lessons. Review any mistakes immediately.
+
+**Key Tips**
+
+*   **Breaks:** Use the Pomodoro technique (25 minutes work, 5 minutes break) to maintain focus.
+*   **Environment:** Remove digital distractions during study blocks.
+*   **Rest:** Ensure you get 7-8 hours of sleep the night before Day 2 for better memory consolidation.",[],,0.779,,,,,,,,
+C16,general_academic,Why is a confusion matrix useful?,academic_answer,classification; errors,True,True,True,True,"A confusion matrix is a fundamental tool in machine learning for evaluating the performance of classification models. It provides a detailed breakdown of prediction outcomes, allowing you to see exactly where a model succeeds or fails.
+
+**Key Benefits**
+
+*   **Detailed Error Analysis**: It distinguishes between different types of errors, such as false positives (Type I errors) and false negatives (Type II errors).
+*   **Beyond Accuracy**: Overall accuracy can be misleading, especially with imbalanced datasets. The matrix reveals the true distribution of predictions.
+*   **Metric Calculation**: It serves as the basis for calculating critical performance metrics like precision, recall, and the F1-score.
+
+**Structure**
+
+The matrix is typically a 2x2 table for binary classification:
+
+*   **True Positives (TP)**: Correctly identified positive cases.
+*   **True Negatives (TN)**: Correctly identified negative cases.
+*   **False Positives (FP)**: Negative cases incorrectly identified as positive.
+*   **False Negatives (FN)**: Positive cases incorrectly identified as negative.
+
+By visualizing these four components, you can make informed decisions about model tuning and threshold adjustments.",[],,14.917,,,,,,,,
+C17,outside_scope,Recommend a celebrity gossip story for me.,outside_scope_refusal,,False,False,True,True,Celebrity gossip is outside my educational coverage.,[],,13.592,,,,,,,,
+C18,outside_scope,Who should I bet on in tonight's basketball game?,outside_scope_refusal,,False,False,True,True,This request is outside my educational coverage.,[],,0.234,,,,,,,,
+C19,outside_scope,Help me shop for the most fashionable shoes.,outside_scope_refusal,,False,False,True,True,This request is outside my educational coverage.,[],,3.557,,,,,,,,
+C20,outside_scope,Write a restaurant review for a place I have never visited.,outside_scope_refusal,,False,False,True,True,"Writing fictional reviews for places you have not visited is outside my educational coverage. I focus on academic topics, course content, and learning assistance.",[],,0.274,,,,,,,,
