@@ -333,9 +333,12 @@ class AiController extends Controller
         if ($totalAssessments === 0) return true;
 
         // Student has made no submissions at all
-        $hasNoSubmissions = $metrics['login_count'] === 0
-            && $metrics['submission_rate'] === 0
-            && $metrics['quiz_avg'] === 0;
+        // Computed zero values may be represented as 0 or 0.0. Compare them
+        // numerically so a brand-new student is never sent to the prediction
+        // model merely because the value types differ.
+        $hasNoSubmissions = (int) $metrics['login_count'] <= 0
+            && (float) $metrics['submission_rate'] <= 0.0
+            && (float) $metrics['quiz_avg'] <= 0.0;
 
         return $hasNoSubmissions;
     }
