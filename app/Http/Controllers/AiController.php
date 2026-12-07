@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Http;
 
 class AiController extends Controller
 {
+    private const MIN_ASSESSMENTS_FOR_RISK = 3;
+    private const MIN_COMPLETED_ASSESSMENTS_FOR_RISK = 2;
+
     private string $aiServiceUrl;
 
     public function __construct()
@@ -88,7 +91,7 @@ class AiController extends Controller
                 continue;
             }
 
-            $aiResponse = Http::timeout(5)->post("{$this->aiServiceUrl}/predict", $metrics);
+            $aiResponse = Http::timeout(5)->post("{$this->aiServiceUrl}/predict", $this->predictionInput($metrics));
 
             $prediction = $aiResponse->successful()
                 ? $aiResponse->json()
@@ -147,7 +150,7 @@ class AiController extends Controller
                 continue;
             }
 
-            $aiResponse = Http::timeout(5)->post("{$this->aiServiceUrl}/predict", $metrics);
+            $aiResponse = Http::timeout(5)->post("{$this->aiServiceUrl}/predict", $this->predictionInput($metrics));
 
             $prediction = $aiResponse->successful()
                 ? $aiResponse->json()
@@ -329,8 +332,13 @@ class AiController extends Controller
 
     private function hasInsufficientData(array $metrics, int $totalAssessments): bool
     {
-        // No assessments in the course yet — can't assess
-        if ($totalAssessments === 0) return true;
+        // A risk label needs several assessment opportunities from this course;
+        // one or two activities are too little evidence for a useful trend.
+        if ($totalAssessments < self::MIN_ASSESSMENTS_FOR_RISK) return true;
+
+        // Require results from at least two different assessments. Multiple
+        // attempts on one assessment must not make a student eligible early.
+        if (($metrics['submission_count'] ?? 0) < self::MIN_COMPLETED_ASSESSMENTS_FOR_RISK) return true;
 
         // Student has made no submissions at all
         // Computed zero values may be represented as 0 or 0.0. Compare them
@@ -359,7 +367,8 @@ class AiController extends Controller
         $submittedCount = Submission::where('user_id', $studentId)
             ->whereHas('assessment', fn($q) => $q->where('course_id', $courseId))
             ->whereIn('status', ['submitted', 'graded'])
-            ->count();
+            ->distinct()
+            ->count('assessment_id');
 
         $submissionRate = $totalAssessments > 0
             ? round($submittedCount / $totalAssessments, 2)
@@ -379,6 +388,17 @@ class AiController extends Controller
             'login_count'     => (int) $loginCount,
             'submission_rate' => $submissionRate,
             'missed_tasks'    => $missedTasks,
+            'submission_count' => $submittedCount,
         ];
+    }
+
+    private function predictionInput(array $metrics): array
+    {
+        return array_intersect_key($metrics, array_flip([
+            'quiz_avg',
+            'login_count',
+            'submission_rate',
+            'missed_tasks',
+        ]));
     }
 }

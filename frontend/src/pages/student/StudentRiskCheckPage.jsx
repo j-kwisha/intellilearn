@@ -107,7 +107,7 @@ export default function StudentRiskCheckPage() {
               {/* Not assessed message */}
               {item.status === 'not_assessed' && (
                 <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500">
-                  📊 Risk assessment requires at least one quiz submission or activity. Complete some assessments for your risk status to be calculated.
+                  📊 Not enough course data yet. Risk assessment starts after the course has at least 3 published assessments and you have completed at least 2 of them.
                 </div>
               )}
 
