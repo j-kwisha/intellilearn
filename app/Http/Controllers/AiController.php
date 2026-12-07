@@ -61,6 +61,10 @@ class AiController extends Controller
     public function courseRisk(Request $request, Course $course): JsonResponse
     {
         $user = $request->user();
+        $validated = $request->validate([
+            'force_student_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $forceStudentId = (int) ($validated['force_student_id'] ?? 0);
 
         if (! $user->isAdmin() && ! ($user->isInstructor() && $course->instructor_id === $user->id)) {
             return response()->json(['message' => 'Unauthorized.'], 403);
@@ -77,9 +81,10 @@ class AiController extends Controller
 
         foreach ($students as $student) {
             $metrics = $this->computeStudentMetrics($student->id, $course->id, $totalAssessments);
+            $manualCalculation = $forceStudentId === $student->id;
 
             // Don't predict if student has no data yet
-            if ($this->hasInsufficientData($metrics, $totalAssessments)) {
+            if ($this->hasInsufficientData($metrics, $totalAssessments, $manualCalculation)) {
                 $results[] = [
                     'student'          => $student,
                     'metrics'          => $metrics,
@@ -87,6 +92,8 @@ class AiController extends Controller
                     'risk_probability' => null,
                     'status'           => 'not_assessed',
                     'reasons'          => [],
+                    'assessment_count' => $totalAssessments,
+                    'can_calculate_manually' => $metrics['quiz_submission_count'] >= 1,
                 ];
                 continue;
             }
@@ -104,6 +111,8 @@ class AiController extends Controller
                 'risk_probability' => $prediction['risk_probability'],
                 'status'           => 'assessed',
                 'reasons'          => $prediction['reasons'] ?? [],
+                'assessment_count' => $totalAssessments,
+                'calculation_mode' => $manualCalculation ? 'manual' : 'automatic',
             ];
         }
 
@@ -117,6 +126,10 @@ class AiController extends Controller
     public function myRisk(Request $request): JsonResponse
     {
         $user = $request->user();
+        $validated = $request->validate([
+            'force_course_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $forceCourseId = (int) ($validated['force_course_id'] ?? 0);
 
         if (! $user->isStudent()) {
             return response()->json(['message' => 'Only students can use this endpoint.'], 403);
@@ -136,9 +149,10 @@ class AiController extends Controller
                 ->where('is_published', true)->count();
 
             $metrics = $this->computeStudentMetrics($user->id, $course->id, $totalAssessments);
+            $manualCalculation = $forceCourseId === $course->id;
 
             // Don't predict if student has no data yet
-            if ($this->hasInsufficientData($metrics, $totalAssessments)) {
+            if ($this->hasInsufficientData($metrics, $totalAssessments, $manualCalculation)) {
                 $results[] = [
                     'course'           => $course,
                     'metrics'          => $metrics,
@@ -146,6 +160,8 @@ class AiController extends Controller
                     'risk_probability' => null,
                     'status'           => 'not_assessed',
                     'reasons'          => [],
+                    'assessment_count' => $totalAssessments,
+                    'can_calculate_manually' => $metrics['quiz_submission_count'] >= 1,
                 ];
                 continue;
             }
@@ -163,6 +179,8 @@ class AiController extends Controller
                 'risk_probability' => $prediction['risk_probability'],
                 'status'           => 'assessed',
                 'reasons'          => $prediction['reasons'] ?? [],
+                'assessment_count' => $totalAssessments,
+                'calculation_mode' => $manualCalculation ? 'manual' : 'automatic',
             ];
         }
 
@@ -330,8 +348,12 @@ class AiController extends Controller
     // HELPER
     // ─────────────────────────────────────────────
 
-    private function hasInsufficientData(array $metrics, int $totalAssessments): bool
+    private function hasInsufficientData(array $metrics, int $totalAssessments, bool $manualCalculation = false): bool
     {
+        // A manual check may use a smaller sample, but never fabricate a label
+        // for a student who has not completed any assessment in this course.
+        if ($manualCalculation) return ($metrics['quiz_submission_count'] ?? 0) < 1;
+
         // A risk label needs several assessment opportunities from this course;
         // one or two activities are too little evidence for a useful trend.
         if ($totalAssessments < self::MIN_ASSESSMENTS_FOR_RISK) return true;
@@ -339,6 +361,10 @@ class AiController extends Controller
         // Require results from at least two different assessments. Multiple
         // attempts on one assessment must not make a student eligible early.
         if (($metrics['submission_count'] ?? 0) < self::MIN_COMPLETED_ASSESSMENTS_FOR_RISK) return true;
+
+        // The trained model uses quiz average, so at least one graded quiz is
+        // required even if the student completed other activity types.
+        if (($metrics['quiz_submission_count'] ?? 0) < 1) return true;
 
         // Student has made no submissions at all
         // Computed zero values may be represented as 0 or 0.0. Compare them
@@ -362,6 +388,7 @@ class AiController extends Controller
         $quizAvg = $submissions->count() > 0
             ? round($submissions->avg('percentage'), 2)
             : 0;
+        $quizSubmissionCount = $submissions->pluck('assessment_id')->unique()->count();
 
         // Submission rate
         $submittedCount = Submission::where('user_id', $studentId)
@@ -389,6 +416,7 @@ class AiController extends Controller
             'submission_rate' => $submissionRate,
             'missed_tasks'    => $missedTasks,
             'submission_count' => $submittedCount,
+            'quiz_submission_count' => $quizSubmissionCount,
         ];
     }
 

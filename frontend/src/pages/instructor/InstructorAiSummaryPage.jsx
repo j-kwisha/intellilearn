@@ -8,6 +8,22 @@ export default function InstructorAiSummaryPage() {
   const [course, setCourse] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [riskBusyStudentId, setRiskBusyStudentId] = useState(null);
+
+  const calculateStudentRisk = async (studentId) => {
+    setRiskBusyStudentId(studentId);
+    setError('');
+    try {
+      const response = await api.get(`/ai/courses/${courseId}/student-risk`, {
+        params: { force_student_id: studentId },
+      });
+      setResults(response.data.results || []);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not calculate this student’s risk status.');
+    } finally {
+      setRiskBusyStudentId(null);
+    }
+  };
 
   useEffect(() => {
     Promise.all([
@@ -87,9 +103,31 @@ export default function InstructorAiSummaryPage() {
                       'bg-slate-100 text-slate-500'
                     }`}>
                       {item.at_risk === true ? '⚠️ At Risk' :
-                       item.at_risk === false ? '✅ Safe' : 'N/A'}
+                       item.at_risk === false ? '✅ Safe' : 'Not Assessed Yet'}
                     </span>
                   </div>
+
+                  {item.status === 'not_assessed' && (
+                    <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+                      The automatic calculation needs 3 course assessments, 2 completed assessments, and a graded quiz result.
+                      {item.can_calculate_manually && (
+                        <div className="mt-2">
+                          <button
+                            type="button"
+                            className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold disabled:opacity-60"
+                            disabled={riskBusyStudentId !== null}
+                            onClick={() => calculateStudentRisk(item.student?.id)}
+                          >
+                            {riskBusyStudentId === item.student?.id ? 'Calculating…' : 'Calculate with current data'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {item.calculation_mode === 'manual' && (
+                    <p className="mt-3 text-xs text-amber-700">Manual calculation based on limited course data.</p>
+                  )}
 
                   {/* Metrics row */}
                   <div className="grid grid-cols-4 gap-2 mt-3">

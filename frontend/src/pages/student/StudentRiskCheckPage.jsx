@@ -10,6 +10,20 @@ export default function StudentRiskCheckPage() {
   const [practiceResult, setPracticeResult] = useState(null);
   const [practiceBusy, setPracticeBusy] = useState(false);
   const [practiceCourseId, setPracticeCourseId] = useState(null);
+  const [riskBusyCourseId, setRiskBusyCourseId] = useState(null);
+
+  const calculateRiskNow = async (courseId) => {
+    setRiskBusyCourseId(courseId);
+    setError('');
+    try {
+      const response = await api.get('/ai/my-risk', { params: { force_course_id: courseId } });
+      setResults(response.data.results || []);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not calculate your risk status.');
+    } finally {
+      setRiskBusyCourseId(null);
+    }
+  };
 
   const loadPractice = async (courseId) => {
     if (!courseId) return;
@@ -107,8 +121,25 @@ export default function StudentRiskCheckPage() {
               {/* Not assessed message */}
               {item.status === 'not_assessed' && (
                 <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500">
-                  📊 Not enough course data yet. Risk assessment starts after the course has at least 3 published assessments and you have completed at least 2 of them.
+                  📊 Not enough course data yet. Automatic risk assessment starts after the course has at least 3 published assessments, you have completed at least 2, and at least one has a graded quiz result.
+                  {item.can_calculate_manually && (
+                    <div className="mt-3">
+                      <button
+                        type="button"
+                        className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold disabled:opacity-60"
+                        disabled={riskBusyCourseId !== null}
+                        onClick={() => calculateRiskNow(item.course?.id)}
+                      >
+                        {riskBusyCourseId === item.course?.id ? 'Calculating…' : 'Calculate with current data'}
+                      </button>
+                      <p className="mt-2 text-slate-400">This manual result uses the available graded quiz data and may change after more assessments.</p>
+                    </div>
+                  )}
                 </div>
+              )}
+
+              {item.calculation_mode === 'manual' && (
+                <p className="mt-3 text-xs text-amber-700">Manual calculation based on limited course data.</p>
               )}
 
               {/* Metrics */}

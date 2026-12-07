@@ -17,6 +17,7 @@ class AiControllerTest extends TestCase
             'submission_rate' => 0.0,
             'missed_tasks' => 3,
             'submission_count' => 0,
+            'quiz_submission_count' => 0,
         ], 3);
 
         $this->assertTrue($insufficient);
@@ -32,6 +33,7 @@ class AiControllerTest extends TestCase
             'submission_rate' => 1.0,
             'missed_tasks' => 0,
             'submission_count' => 2,
+            'quiz_submission_count' => 2,
         ], 2);
 
         $this->assertTrue($insufficient);
@@ -47,6 +49,7 @@ class AiControllerTest extends TestCase
             'submission_rate' => 0.33,
             'missed_tasks' => 2,
             'submission_count' => 1,
+            'quiz_submission_count' => 1,
         ], 3);
 
         $this->assertTrue($insufficient);
@@ -62,8 +65,57 @@ class AiControllerTest extends TestCase
             'submission_rate' => 0.67,
             'missed_tasks' => 1,
             'submission_count' => 2,
+            'quiz_submission_count' => 1,
         ], 3);
 
         $this->assertFalse($insufficient);
+    }
+
+    public function test_manual_calculation_allows_one_completed_assessment(): void
+    {
+        $method = new \ReflectionMethod(AiController::class, 'hasInsufficientData');
+
+        $insufficient = $method->invoke(new AiController(), [
+            'quiz_avg' => 62,
+            'login_count' => 1,
+            'submission_rate' => 1.0,
+            'missed_tasks' => 0,
+            'submission_count' => 1,
+            'quiz_submission_count' => 1,
+        ], 1, true);
+
+        $this->assertFalse($insufficient);
+    }
+
+    public function test_manual_calculation_still_rejects_student_without_completed_work(): void
+    {
+        $method = new \ReflectionMethod(AiController::class, 'hasInsufficientData');
+
+        $insufficient = $method->invoke(new AiController(), [
+            'quiz_avg' => 0,
+            'login_count' => 0,
+            'submission_rate' => 0.0,
+            'missed_tasks' => 1,
+            'submission_count' => 0,
+            'quiz_submission_count' => 0,
+        ], 1, true);
+
+        $this->assertTrue($insufficient);
+    }
+
+    public function test_manual_calculation_rejects_non_quiz_activity_without_a_quiz_score(): void
+    {
+        $method = new \ReflectionMethod(AiController::class, 'hasInsufficientData');
+
+        $insufficient = $method->invoke(new AiController(), [
+            'quiz_avg' => 0,
+            'login_count' => 1,
+            'submission_rate' => 1.0,
+            'missed_tasks' => 0,
+            'submission_count' => 1,
+            'quiz_submission_count' => 0,
+        ], 1, true);
+
+        $this->assertTrue($insufficient);
     }
 }
