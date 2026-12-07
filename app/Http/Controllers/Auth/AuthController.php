@@ -302,7 +302,7 @@ class AuthController extends Controller
             ]);
 
             // Build reset URL
-            $frontend = env('FRONTEND_URL', 'http://localhost:5173');
+            $frontend = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
             $resetUrl = "{$frontend}/reset-password?token={$token}&email=" . urlencode($request->email);
 
             // Send email via Laravel Mail (resend transport)
@@ -318,12 +318,30 @@ class AuthController extends Controller
                     <p style='color:#64748b; font-size:13px;'>Or copy this link: <a href='{$resetUrl}'>{$resetUrl}</a></p>
                 </div>
             ";
-            \Illuminate\Support\Facades\Mail::send([], [], function ($message) use ($user, $resetUrl, $resetHtml) {
-                $message->to($user->email, "{$user->first_name} {$user->last_name}")
-                    ->from('onboarding@resend.dev', 'IntelliLearn')
-                    ->subject('Reset your IntelliLearn password')
-                    ->html($resetHtml);
-            });
+            try {
+                Mail::send([], [], function ($message) use ($user, $resetHtml) {
+                    $message->to($user->email, "{$user->first_name} {$user->last_name}")
+                        ->from(config('mail.from.address'), config('mail.from.name'))
+                        ->subject('Reset your IntelliLearn password')
+                        ->html($resetHtml);
+                });
+            } catch (\Throwable $error) {
+                // Do not leave an unusable token behind when delivery fails.
+                DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
+                $providerError = preg_replace('/Bearer\s+[^\s]+/i', 'Bearer [redacted]', $error->getMessage());
+                $providerError = preg_replace('/\bre_[A-Za-z0-9_-]{12,}\b/', '[redacted-api-key]', $providerError);
+                $providerError = preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[redacted-email]', $providerError);
+                \Illuminate\Support\Facades\Log::error('Password reset email could not be sent', [
+                    'user_id' => $user->id,
+                    'exception_type' => get_class($error),
+                    'provider_error' => mb_substr($providerError, 0, 300),
+                ]);
+
+                return response()->json([
+                    'message' => 'Could not send the password reset email. Please try again later.',
+                ], 503);
+            }
         }
 
         return response()->json([

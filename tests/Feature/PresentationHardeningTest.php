@@ -166,6 +166,44 @@ class PresentationHardeningTest extends TestCase
         $this->postJson('/api/login', ['email' => $user->email, 'password' => 'NewPassword123'])->assertOk();
     }
 
+    public function test_forgot_password_creates_a_reset_token_and_queues_the_email(): void
+    {
+        Mail::shouldReceive('send')->once()->andReturnNull();
+        config([
+            'app.frontend_url' => 'https://myintellilearn.online',
+            'mail.from.address' => 'no-reply@myintellilearn.online',
+            'mail.from.name' => 'IntelliLearn',
+        ]);
+        $user = User::factory()->create(['email' => 'reset@example.test']);
+
+        $this->postJson('/api/forgot-password', ['email' => $user->email])
+            ->assertOk()
+            ->assertJsonPath('message', 'If an account with that email exists, a password reset link has been sent.');
+
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
+    }
+
+    public function test_forgot_password_returns_a_controlled_error_when_email_delivery_fails(): void
+    {
+        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('provider rejected re_abcdefghijklmnop for reset@example.test'));
+        Log::spy();
+        $user = User::factory()->create(['email' => 'reset@example.test']);
+
+        $response = $this->postJson('/api/forgot-password', ['email' => $user->email])
+            ->assertStatus(503)
+            ->assertExactJson(['message' => 'Could not send the password reset email. Please try again later.']);
+
+        $this->assertStringNotContainsString('re_abcdefghijklmnop', $response->getContent());
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+        Log::shouldHaveReceived('error')->once()->withArgs(function ($message, $context) use ($user) {
+            return $message === 'Password reset email could not be sent'
+                && $context['user_id'] === $user->id
+                && $context['exception_type'] === \RuntimeException::class
+                && ! str_contains($context['provider_error'], 're_abcdefghijklmnop')
+                && ! str_contains($context['provider_error'], $user->email);
+        });
+    }
+
     public function test_admin_provisioned_student_and_instructor_are_verified_and_can_login(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
