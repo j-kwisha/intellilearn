@@ -150,7 +150,7 @@ export default function StudentCoursesListPage() {
                   <h2>{course.name}</h2>
                   <p>
                     {course.description ||
-                      `${course.code || ''}  Section ${course.section || 'N/A'}`}
+                      [course.code, course.year_level, course.section ? `Section ${course.section}` : 'Section N/A'].filter(Boolean).join(' · ')}
                   </p>
                   <small>
                     By <strong>

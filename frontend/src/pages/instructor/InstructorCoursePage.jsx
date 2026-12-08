@@ -307,7 +307,7 @@ export default function InstructorCoursePage() {
           </div>
           <div className="instr-course-hero-info">
             <h2 className="instr-course-hero-name">{course.name}</h2>
-            <p className="instr-course-hero-code">{course.code} · {course.section} · {course.semester}</p>
+            <p className="instr-course-hero-code">{[course.code, course.year_level, course.section, course.semester].filter(Boolean).join(' · ')}</p>
             <div className="instr-course-hero-stats">
               <span>{lessons.length} lessons</span>
               <span>{assessments.length} assessments</span>

@@ -57,7 +57,7 @@ export default function StudentCoursePage() {
       {/* Course header */}
       <div className="bg-white rounded-xl border border-slate-200 p-6">
         <h2 className="text-xl font-bold text-slate-800">{course.name}</h2>
-        <p className="text-sm text-slate-500 mt-1">{course.code} · {course.section} · {course.semester}</p>
+        <p className="text-sm text-slate-500 mt-1">{[course.code, course.year_level, course.section, course.semester].filter(Boolean).join(' · ')}</p>
         {course.description && <p className="text-sm text-slate-600 mt-3">{course.description}</p>}
       </div>
 

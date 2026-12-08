@@ -11,7 +11,7 @@ function RiskBar({ score, level }) {
     level === 'Medium'    ? '#f59e0b' : '#22c55e';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
-      <div style={{
+      <div className="analytics-risk-track" style={{
         flex: 1, height: '6px', background: '#f1f5f9',
         borderRadius: '99px', overflow: 'hidden',
       }}>
@@ -21,7 +21,7 @@ function RiskBar({ score, level }) {
           transition: 'width 0.6s ease',
         }} />
       </div>
-      <span style={{
+      <span className="analytics-risk-badge" style={{
         fontSize: '11px', fontWeight: 700,
         color: level === 'High Risk' ? '#ef4444' : level === 'Medium' ? '#b45309' : '#15803d',
         background: level === 'High Risk' ? '#fef2f2' : level === 'Medium' ? '#fffbeb' : '#f0fdf4',
@@ -152,7 +152,7 @@ export default function InstructorAnalyticsPage() {
 
 
   return (
-    <div className="space-y-6">
+    <div className="instructor-analytics space-y-6">
       {/* Header */}
       <div className="bg-white rounded-xl border border-slate-200 p-6">
         <h2 className="text-2xl font-bold text-slate-800">Course Analytics</h2>
@@ -252,12 +252,12 @@ export default function InstructorAnalyticsPage() {
             ) : (
               <div className="space-y-4">
                 {atRiskStudents.map((student) => (
-                  <div key={student.id} className="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors">
+                  <div key={student.id} className="analytics-student-card border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-3">
                         <AvatarCircle initials={student.initials} />
                         <div>
-                          <p className="font-semibold text-slate-800">{student.name}</p>
+                          <p className="analytics-student-name font-semibold text-slate-800">{student.name}</p>
                           <p className="text-xs text-slate-500">{student.email}</p>
                         </div>
                       </div>

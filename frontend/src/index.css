@@ -1591,6 +1591,16 @@ h1, h2, h3, h4, h5 {
   margin: 0;
 }
 
+.adm-course-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .adm-course-schedule-grid { grid-template-columns: 1fr; }
+}
+
 .page-actions { display: flex; gap: 8px; }
 
 .action-btn {

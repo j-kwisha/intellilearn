@@ -56,7 +56,7 @@ class CourseController extends Controller
      * CREATE A NEW COURSE
      *
      * POST /api/courses
-     * Body: { name, code, description, instructor_id (admin only), semester, section }
+     * Body: { name, code, description, instructor_id (admin only), semester, year_level, section }
      *
      * Admins can create courses for any instructor.
      * Instructors can create their own courses (instructor_id is auto-set).
@@ -76,6 +76,7 @@ class CourseController extends Controller
             'code'        => ['required', 'string', 'max:50', 'unique:courses'],
             'description' => ['nullable', 'string'],
             'semester'    => ['required', 'string', 'max:100'],
+            'year_level'  => ['nullable', 'string', 'max:40'],
             'section'     => ['nullable', 'string', 'max:50'],
         ];
 
@@ -131,7 +132,7 @@ class CourseController extends Controller
      * UPDATE A COURSE
      *
      * PUT /api/courses/{id}
-     * Body: { name, code, description, instructor_id, semester, section, status }
+     * Body: { name, code, description, instructor_id, semester, year_level, section, status }
      *
      * Only admins can update courses.
      */
@@ -151,6 +152,7 @@ class CourseController extends Controller
             'description'   => ['nullable', 'string'],
             'instructor_id' => ['sometimes', Rule::exists('users', 'id')->where('role', 'instructor')],
             'semester'      => ['sometimes', 'string', 'max:100'],
+            'year_level'    => ['nullable', 'string', 'max:40'],
             'section'       => ['nullable', 'string', 'max:50'],
             'status'        => ['sometimes', 'in:active,archived'],
         ]);

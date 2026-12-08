@@ -9,6 +9,7 @@ export default function InstructorCreateCoursePage() {
     code: '',
     description: '',
     semester: '',
+    year_level: '',
     section: '',
   });
   const [saving, setSaving] = useState(false);
@@ -97,7 +98,7 @@ export default function InstructorCreateCoursePage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Semester *</label>
                 <input
@@ -113,6 +114,25 @@ export default function InstructorCreateCoursePage() {
               </div>
 
               <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Year Level</label>
+                <select
+                  name="year_level"
+                  value={form.year_level}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                >
+                  <option value="">Select year</option>
+                  <option value="1st Year">1st Year</option>
+                  <option value="2nd Year">2nd Year</option>
+                  <option value="3rd Year">3rd Year</option>
+                  <option value="4th Year">4th Year</option>
+                  <option value="5th Year">5th Year</option>
+                  <option value="Graduate / Other">Graduate / Other</option>
+                </select>
+                {errors.year_level && <p className="text-red-500 text-xs mt-1">{errors.year_level[0]}</p>}
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Section</label>
                 <input
                   type="text"
@@ -122,6 +142,7 @@ export default function InstructorCreateCoursePage() {
                   placeholder="e.g. A"
                   className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                 />
+                {errors.section && <p className="text-red-500 text-xs mt-1">{errors.section[0]}</p>}
               </div>
             </div>
 

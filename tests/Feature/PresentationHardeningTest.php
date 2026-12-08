@@ -41,6 +41,7 @@ class PresentationHardeningTest extends TestCase
             '2026_03_26_000002_create_enrollments_table.php',
             '2026_04_22_000001_add_join_code_to_courses_table.php',
             '2026_09_29_105934_add_google_oauth_to_users_table.php',
+            '2026_12_08_000001_add_year_level_to_courses_table.php',
         ])];
     }
 
@@ -238,12 +239,13 @@ class PresentationHardeningTest extends TestCase
         $student = User::factory()->create();
         $instructor = User::factory()->create(['role' => 'instructor']);
         Sanctum::actingAs($admin);
-        $payload = ['name' => 'Fixture', 'code' => 'FIXTURE', 'semester' => '2026'];
+        $payload = ['name' => 'Fixture', 'code' => 'FIXTURE', 'semester' => '2026', 'year_level' => '3rd Year'];
         foreach ([$student, $admin] as $invalid) {
             $this->postJson('/api/courses', $payload + ['instructor_id' => $invalid->id])->assertStatus(422)->assertJsonValidationErrors('instructor_id');
         }
         $response = $this->postJson('/api/courses', $payload + ['instructor_id' => $instructor->id])->assertCreated();
         $courseId = $response->json('course.id');
+        $this->assertSame('3rd Year', Course::findOrFail($courseId)->year_level);
         $this->putJson("/api/courses/$courseId", ['instructor_id' => $student->id])->assertStatus(422);
         $this->assertSame($instructor->id, Course::findOrFail($courseId)->instructor_id);
     }

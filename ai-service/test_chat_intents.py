@@ -1,5 +1,5 @@
 import unittest
-from chat_intents import matches_keyword, parse_scope_marker
+from chat_intents import material_conversation_response, matches_keyword, parse_scope_marker
 
 
 class ChatIntentTests(unittest.TestCase):
@@ -27,6 +27,23 @@ class ChatIntentTests(unittest.TestCase):
         text, in_scope = parse_scope_marker('A confusion matrix summarizes classification outcomes.')
         self.assertEqual(text, 'A confusion matrix summarizes classification outcomes.')
         self.assertTrue(in_scope)
+
+    def test_material_chat_handles_short_conversation_without_retrieval(self):
+        response = material_conversation_response('Hi!', 'Lesson 1')
+        self.assertIn('Lesson 1', response)
+        self.assertIn('explain', response)
+        self.assertIn("You're welcome", material_conversation_response('Thanks, that helps.'))
+        self.assertIn("IntelliLearn's material assistant", material_conversation_response('Who are you?'))
+        self.assertIn('Ask me another question', material_conversation_response('Okay.'))
+
+    def test_material_questions_still_use_grounded_retrieval(self):
+        for message in [
+            'Explain the history of computing.',
+            'Which slide discusses privacy?',
+            'Summarize the available excerpts.',
+        ]:
+            with self.subTest(message=message):
+                self.assertIsNone(material_conversation_response(message, 'Lesson 1'))
 
 
 if __name__ == '__main__':

@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 import warnings
 import json
 from essay_grading import (validate_rubric, validate_evaluation, request_json, generate_rubric_draft, GRADING_PROMPT)
-from chat_intents import matches_keyword, parse_scope_marker
+from chat_intents import matches_keyword, material_conversation_response, parse_scope_marker
 from material_retrieval import select_evidence, bounded_history
 from quiz_generation import generate_quiz_draft
 from retry_timing import provider_retry_after_seconds
@@ -258,6 +258,15 @@ def chatbot(data: ChatRequest):
         for intent in INTENTS:
             if any(matches_keyword(message_lower, kw) for kw in intent["keywords"]):
                 return {"response": intent["response"], "in_scope": True}
+    else:
+        conversational_response = material_conversation_response(data.message, data.material_title)
+        if conversational_response:
+            return {
+                "response": conversational_response,
+                "in_scope": True,
+                "sources": [],
+                "context_scope": "conversation",
+            }
 
     try:
         evidence = None

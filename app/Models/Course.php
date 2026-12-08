@@ -15,6 +15,7 @@ class Course extends Model
         'description',
         'instructor_id',
         'semester',
+        'year_level',
         'section',
         'status',
         'join_code',
