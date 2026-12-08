@@ -3458,6 +3458,7 @@ body:has(.sidebar.role-admin) .btn-primary:hover,
 .instr-sub-badge--pending  { background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; }
 
 .instr-risk-list { display:flex; flex-direction:column; }
+.instr-risk-course-toggle:hover { background:linear-gradient(135deg,#e6f3ea 0%,#d1e7d7 100%) !important; }
 .instr-risk-row { display:flex; align-items:center; gap:14px; padding:16px 0; border-bottom:1px solid var(--instr-line); text-decoration:none; color:inherit; transition:background 0.12s; }
 .instr-risk-row:last-child { border-bottom:none; padding-bottom:6px; }
 .instr-risk-row:hover { background:#f7fcf9; border-radius:8px; }

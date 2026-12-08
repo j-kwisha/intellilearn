@@ -568,6 +568,7 @@ export default function InstructorDashboard() {
                       <div key={courseName} style={{ marginBottom: '12px' }}>
                         {/* Clickable Course header with dropdown arrow */}
                         <button
+                          className="instr-risk-course-toggle"
                           onClick={() => toggleCourseExpansion(courseName)}
                           style={{ 
                             width: '100%',
@@ -582,14 +583,8 @@ export default function InstructorDashboard() {
                             justifyContent: 'space-between',
                             transition: 'all 0.2s ease'
                           }}
-                          onMouseEnter={e => {
-                            e.currentTarget.style.background = 'linear-gradient(135deg, #e6f3ea 0%, #d1e7d7 100%)';
-                          }}
-                          onMouseLeave={e => {
-                            e.currentTarget.style.background = 'linear-gradient(135deg, #f0f7f3 0%, #e6f3ea 100%)';
-                          }}
                         >
-                          <h4 style={{ 
+                          <h4 className="instr-risk-course-title" style={{
                             margin: 0, 
                             fontSize: '14px', 
                             fontWeight: 600, 
@@ -601,6 +596,7 @@ export default function InstructorDashboard() {
                           
                           {/* Dropdown arrow */}
                           <svg 
+                            className="instr-risk-course-chevron"
                             style={{ 
                               width: '16px', 
                               height: '16px', 
@@ -617,7 +613,7 @@ export default function InstructorDashboard() {
                         
                         {/* Collapsible students list */}
                         {isExpanded && (
-                          <div style={{ 
+                          <div className="instr-risk-students" style={{
                             background: '#fafcfb',
                             borderRadius: '8px',
                             border: '1px solid #e6f3ea',
@@ -650,12 +646,12 @@ export default function InstructorDashboard() {
                                       <div className="instr-risk-bar-track">
                                         <div style={{ width: `${student.risk_score}%`, height: '100%', background: barColor, borderRadius: '999px' }} />
                                       </div>
-                                      <span className="instr-risk-badge" style={badgeStyle}>{student.risk_level}</span>
+                                      <span className={`instr-risk-badge ${isHigh ? 'instr-risk-badge--high' : 'instr-risk-badge--medium'}`} style={badgeStyle}>{student.risk_level}</span>
                                     </div>
                                     {student.reasons && student.reasons.length > 0 && (
                                       <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                                         {student.reasons.map((r, i) => (
-                                          <span key={i} style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#fef9c3', color: '#854d0e', fontFamily: 'Inter,sans-serif' }}>
+                                          <span key={i} className="instr-risk-reason" style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#fef9c3', color: '#854d0e', fontFamily: 'Inter,sans-serif' }}>
                                             {r}
                                           </span>
                                         ))}

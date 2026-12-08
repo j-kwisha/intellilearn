@@ -224,6 +224,25 @@ body[data-site-theme="dark"] .instructor-analytics .analytics-risk-badge {
   color: #eee8dc !important;
 }
 body[data-site-theme="dark"] .instr-risk-name { color: #f4f2ec !important; }
+body[data-site-theme="dark"] .instr-risk-course-toggle {
+  background: #303a34 !important;
+  border-color: #536057 !important;
+}
+body[data-site-theme="dark"] .instr-risk-course-toggle:hover { background: #38453d !important; }
+body[data-site-theme="dark"] .instr-risk-course-title,
+body[data-site-theme="dark"] .instr-risk-course-chevron { color: #c9e8d7 !important; }
+body[data-site-theme="dark"] .instr-risk-students {
+  background: #292c29 !important;
+  border-color: #484d49 !important;
+}
+body[data-site-theme="dark"] .instr-risk-row { border-color: #484d49 !important; }
+body[data-site-theme="dark"] .instr-risk-row:hover { background: #343934 !important; }
+body[data-site-theme="dark"] .instr-risk-score,
+body[data-site-theme="dark"] .instr-risk-chevron { color: #c9ccc4 !important; }
+body[data-site-theme="dark"] .instr-risk-bar-track { background: #454a46 !important; }
+body[data-site-theme="dark"] .instr-risk-badge--high { background: #4b2934 !important; color: #ffbdc5 !important; }
+body[data-site-theme="dark"] .instr-risk-badge--medium { background: #4a3926 !important; color: #ffe0a2 !important; }
+body[data-site-theme="dark"] .instr-risk-reason { background: #4a4329 !important; color: #f3dfa4 !important; }
 
 body[data-site-theme="dark"] .instr-main [style*="background: #f0fdfa"],
 body[data-site-theme="dark"] .instr-main [style*="background: rgb(240, 253, 250)"] { background: #343c36 !important; border-color: #555e56 !important; }
