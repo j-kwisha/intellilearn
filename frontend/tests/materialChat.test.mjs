@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { materialChatHistory, materialChatSources } from '../src/services/materialChat.js';
+import { materialChatHistory, materialChatSources, materialConversationResponse } from '../src/services/materialChat.js';
 
 test('material follow-ups include real conversation without greetings, errors or system roles', () => {
   assert.deepEqual(materialChatHistory([
@@ -40,4 +40,13 @@ test('source labels tolerate malformed metadata and never produce URLs or HTML e
   assert.deepEqual(materialChatSources([{ label: '<script>unsafe</script>' }]), ['<script>unsafe</script>']);
   assert.equal(materialChatSources(Array.from({ length: 20 }, (_, i) => ({ label: `Excerpt ${i + 1}` }))).length, 8);
   assert.equal(materialChatSources([{ label: 'x'.repeat(100) }])[0].length, 80);
+});
+
+test('social turns are handled locally without confusing content questions', () => {
+  assert.match(materialConversationResponse('Hi!', 'Lesson 1'), /Lesson 1/);
+  assert.match(materialConversationResponse('Thanks, that helps.'), /You're welcome/);
+  assert.match(materialConversationResponse('Who are you?'), /material assistant/);
+  assert.match(materialConversationResponse('Okay.'), /Ask me another question/);
+  assert.equal(materialConversationResponse('Explain the history of computing.', 'Lesson 1'), null);
+  assert.equal(materialConversationResponse('Summarize the lesson.', 'Lesson 1'), null);
 });

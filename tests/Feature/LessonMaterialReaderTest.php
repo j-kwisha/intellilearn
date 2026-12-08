@@ -219,6 +219,27 @@ class LessonMaterialReaderTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_material_conversation_does_not_depend_on_ai_service(): void
+    {
+        $lesson = $this->lesson();
+        $material = $this->material($lesson, 'lessons/conversation.pptx', $this->presentation());
+        Http::fake(['*' => Http::failedConnection()]);
+
+        $this->postJson('/api/ai/chatbot', [
+            'message' => 'Hi!',
+            'material_id' => $material->id,
+            'history' => [
+                ['role' => 'user', 'content' => 'Summarize this lesson.'],
+                ['role' => 'assistant', 'content' => 'Earlier grounded summary.'],
+            ],
+        ])->assertOk()
+            ->assertJsonPath('context_scope', 'conversation')
+            ->assertJsonPath('in_scope', true)
+            ->assertJsonPath('sources', []);
+
+        Http::assertNothingSent();
+    }
+
     public function test_deleted_or_unreadable_material_does_not_fall_back_to_cached_prefix_or_general_chat(): void
     {
         $lesson = $this->lesson();

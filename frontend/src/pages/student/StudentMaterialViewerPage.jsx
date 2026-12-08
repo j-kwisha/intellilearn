@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import api from '../../services/api';
 import { downloadMaterial } from '../../services/materialDownload';
 import { materialFormat, materialPreviewUrl } from '../../services/materialPreview';
-import { materialChatHistory, materialChatSources } from '../../services/materialChat';
+import { materialChatHistory, materialChatSources, materialConversationResponse } from '../../services/materialChat';
 import DocxViewer from '../../components/DocxViewer';
 import AnimatedAssistantButton from '../../components/shared/AnimatedAssistantButton';
 import chatbotAvatar from '../../assets/mascot_chathead.jpg';
@@ -145,6 +145,15 @@ function MaterialViewer({ courseId, lessonId, materialId, initialMaterial }) {
   const sendMessage = async () => {
     const text = input.trim();
     if (!text || text.length > 500 || chatRequestRef.current || !contextReady || contextStatus !== 'ready' || !hasContext) return;
+    const conversationalResponse = materialConversationResponse(text, material?.title);
+    if (conversationalResponse) {
+      setMessages(prev => [...prev,
+        { from: 'user', text, includeInHistory: false },
+        { from: 'bot', text: conversationalResponse, includeInHistory: false },
+      ]);
+      setInput('');
+      return;
+    }
     const request = { controller: new AbortController(), materialId: String(contextMaterialId) };
     chatRequestRef.current = request;
     setMessages(prev => [...prev, { from: 'user', text, includeInHistory: true }]);

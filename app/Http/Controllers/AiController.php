@@ -318,6 +318,15 @@ class AiController extends Controller
             }
             $payload['lesson_context'] = $context['extracted_text'];
             $payload['material_title'] = $material->title;
+            $conversation = $this->materialConversationResponse($validated['message'], $material->title);
+            if ($conversation !== null) {
+                return response()->json([
+                    'response' => $conversation,
+                    'in_scope' => true,
+                    'sources' => [],
+                    'context_scope' => 'conversation',
+                ]);
+            }
         } elseif ($request->filled('lesson_context') || $request->filled('material_title')) {
             return response()->json(['response' => 'Please reopen this material to load its current content.', 'in_scope' => false], 422);
         }
@@ -334,6 +343,39 @@ class AiController extends Controller
             return response()->json(['response' => 'The assistant could not return a readable answer. Please try again.', 'in_scope' => false], 502);
         }
         return response()->json($body);
+    }
+
+    private function materialConversationResponse(string $message, ?string $materialTitle = null): ?string
+    {
+        $normalized = mb_strtolower($message);
+        $normalized = preg_replace("/[^\p{L}\p{N}\s']/u", ' ', $normalized) ?? '';
+        $normalized = trim(preg_replace('/\s+/', ' ', $normalized) ?? '');
+        $title = mb_substr(trim(preg_replace('/\s+/', ' ', (string) $materialTitle) ?? ''), 0, 120);
+        $material = $title !== '' ? " “{$title}”" : ' this material';
+
+        if (preg_match('/^(hi|hello|hey)( there)?$|^good (morning|afternoon|evening)$/', $normalized)) {
+            return "Hello! I can help you study{$material}. Ask me to explain a topic, summarize the readable content, or find a specific term.";
+        }
+        if (preg_match('/^(thanks|thank you|thank you so much|thanks a lot)( that helps| for the help)?$/', $normalized)) {
+            return "You're welcome! Ask another question whenever you want to continue studying{$material}.";
+        }
+        if (preg_match('/^(how are you|how are you doing)$/', $normalized)) {
+            return "I'm ready to help you study{$material}. What would you like to understand?";
+        }
+        if (preg_match('/^(who are you|what are you|what is your name|what s your name)$/', $normalized)) {
+            return "I'm IntelliLearn's material assistant. I use the readable text from{$material} to help explain and review its content.";
+        }
+        if (preg_match('/^(what can you do|can you help me|help|help me)( with (this|the) material)?$/', $normalized)) {
+            return "I can explain, summarize, and locate topics in the readable text from{$material}. Try asking about a section heading or a specific concept.";
+        }
+        if (preg_match('/^(bye|goodbye|see you|see you later)$/', $normalized)) {
+            return 'Goodbye! You can reopen this assistant whenever you want to continue studying.';
+        }
+        if (preg_match('/^(ok|okay|alright|got it|i understand|nice|great|cool)$/', $normalized)) {
+            return "Great. Ask me another question whenever you want to continue with{$material}.";
+        }
+
+        return null;
     }
 
     /** GET /api/ai/materials/{material}/context: refresh legacy truncated text on first use. */
