@@ -348,7 +348,7 @@ class AiController extends Controller
     private function materialConversationResponse(string $message, ?string $materialTitle = null): ?string
     {
         $normalized = mb_strtolower($message);
-        $normalized = preg_replace("/[^\p{L}\p{N}\s']/u", ' ', $normalized) ?? '';
+        $normalized = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $normalized) ?? '';
         $normalized = trim(preg_replace('/\s+/', ' ', $normalized) ?? '');
         $title = mb_substr(trim(preg_replace('/\s+/', ' ', (string) $materialTitle) ?? ''), 0, 120);
         $material = $title !== '' ? " “{$title}”" : ' this material';
@@ -361,6 +361,13 @@ class AiController extends Controller
         }
         if (preg_match('/^(how are you|how are you doing)$/', $normalized)) {
             return "I'm ready to help you study{$material}. What would you like to understand?";
+        }
+        if (preg_match('/^(what|huh|what do you mean)$/', $normalized)) {
+            return "I can answer questions about{$material}. You can ask for a summary, an explanation, or a specific topic from the readable content.";
+        }
+        if (preg_match('/^(no|nope|no thanks|no thank you)$/', $normalized)
+            || preg_match('/^no (i m|im|i am) not (asking|telling) you\b/', $normalized)) {
+            return "Understood. Tell me what you would like help with in{$material}.";
         }
         if (preg_match('/^(who are you|what are you|what is your name|what s your name)$/', $normalized)) {
             return "I'm IntelliLearn's material assistant. I use the readable text from{$material} to help explain and review its content.";

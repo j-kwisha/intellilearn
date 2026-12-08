@@ -226,12 +226,20 @@ class LessonMaterialReaderTest extends TestCase
         Http::fake(['*' => Http::failedConnection()]);
 
         $this->postJson('/api/ai/chatbot', [
-            'message' => 'Hi!',
+            'message' => "hello'",
             'material_id' => $material->id,
             'history' => [
                 ['role' => 'user', 'content' => 'Summarize this lesson.'],
                 ['role' => 'assistant', 'content' => 'Earlier grounded summary.'],
             ],
+        ])->assertOk()
+            ->assertJsonPath('context_scope', 'conversation')
+            ->assertJsonPath('in_scope', true)
+            ->assertJsonPath('sources', []);
+
+        $this->postJson('/api/ai/chatbot', [
+            'message' => "No, I'm not telling you to do something.",
+            'material_id' => $material->id,
         ])->assertOk()
             ->assertJsonPath('context_scope', 'conversation')
             ->assertJsonPath('in_scope', true)

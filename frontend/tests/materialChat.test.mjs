@@ -44,7 +44,11 @@ test('source labels tolerate malformed metadata and never produce URLs or HTML e
 
 test('social turns are handled locally without confusing content questions', () => {
   assert.match(materialConversationResponse('Hi!', 'Lesson 1'), /Lesson 1/);
+  assert.match(materialConversationResponse("hello'", 'Lesson 1'), /Lesson 1/);
+  assert.match(materialConversationResponse('Hello\u2019', 'Lesson 1'), /Lesson 1/);
   assert.match(materialConversationResponse('Thanks, that helps.'), /You're welcome/);
+  assert.match(materialConversationResponse('What?'), /ask for a summary/);
+  assert.match(materialConversationResponse("No, I'm not telling you to do something."), /Understood/);
   assert.match(materialConversationResponse('Who are you?'), /material assistant/);
   assert.match(materialConversationResponse('Okay.'), /Ask me another question/);
   assert.equal(materialConversationResponse('Explain the history of computing.', 'Lesson 1'), null);

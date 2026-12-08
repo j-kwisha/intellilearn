@@ -23,7 +23,7 @@ def material_conversation_response(message, material_title=None):
     Matching is intentionally strict so words such as ``history`` do not get
     mistaken for ``hi`` and genuine questions still use grounded excerpts.
     """
-    normalized = re.sub(r"[^\w\s']", " ", str(message or '').casefold())
+    normalized = re.sub(r'[^\w\s]', ' ', str(message or '').casefold())
     normalized = re.sub(r'\s+', ' ', normalized).strip()
     title = re.sub(r'\s+', ' ', str(material_title or '')).strip()[:120]
     material = f' “{title}”' if title else ' this material'
@@ -39,6 +39,16 @@ def material_conversation_response(message, material_title=None):
 
     if re.fullmatch(r'(how are you|how are you doing)', normalized):
         return f"I'm ready to help you study{material}. What would you like to understand?"
+
+    if re.fullmatch(r'(what|huh|what do you mean)', normalized):
+        return (
+            f'I can answer questions about{material}. You can ask for a summary, '
+            'an explanation, or a specific topic from the readable content.'
+        )
+
+    if (re.fullmatch(r'(no|nope|no thanks|no thank you)', normalized)
+            or re.match(r'^no (i m|im|i am) not (asking|telling) you\b', normalized)):
+        return f'Understood. Tell me what you would like help with in{material}.'
 
     if re.fullmatch(r'(who are you|what are you|what is your name|what s your name)', normalized):
         return (

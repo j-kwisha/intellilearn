@@ -32,7 +32,11 @@ class ChatIntentTests(unittest.TestCase):
         response = material_conversation_response('Hi!', 'Lesson 1')
         self.assertIn('Lesson 1', response)
         self.assertIn('explain', response)
+        self.assertIn('Lesson 1', material_conversation_response("hello'", 'Lesson 1'))
+        self.assertIn('Lesson 1', material_conversation_response('Hello\u2019', 'Lesson 1'))
         self.assertIn("You're welcome", material_conversation_response('Thanks, that helps.'))
+        self.assertIn('ask for a summary', material_conversation_response('What?'))
+        self.assertIn('Understood', material_conversation_response("No, I'm not telling you to do something."))
         self.assertIn("IntelliLearn's material assistant", material_conversation_response('Who are you?'))
         self.assertIn('Ask me another question', material_conversation_response('Okay.'))
 

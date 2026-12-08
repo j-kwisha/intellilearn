@@ -33,7 +33,7 @@ export function materialChatSources(sources) {
 export function materialConversationResponse(message, materialTitle = '') {
   const normalized = String(message || '')
     .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}\s']/gu, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const title = String(materialTitle || '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -47,6 +47,13 @@ export function materialConversationResponse(message, materialTitle = '') {
   }
   if (/^(how are you|how are you doing)$/.test(normalized)) {
     return `I'm ready to help you study${material}. What would you like to understand?`;
+  }
+  if (/^(what|huh|what do you mean)$/.test(normalized)) {
+    return `I can answer questions about${material}. You can ask for a summary, an explanation, or a specific topic from the readable content.`;
+  }
+  if (/^(no|nope|no thanks|no thank you)$/.test(normalized)
+    || /^no (i m|im|i am) not (asking|telling) you\b/.test(normalized)) {
+    return `Understood. Tell me what you would like help with in${material}.`;
   }
   if (/^(who are you|what are you|what is your name|what s your name)$/.test(normalized)) {
     return `I'm IntelliLearn's material assistant. I use the readable text from${material} to help explain and review its content.`;
