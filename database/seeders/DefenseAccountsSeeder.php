@@ -47,14 +47,22 @@ class DefenseAccountsSeeder extends Seeder
             'password.required' => 'Set DEFENSE_ACCOUNTS_PASSWORD before running DefenseAccountsSeeder.',
         ])->validate();
 
-        $owner = Str::lower(trim((string) config('presentation.defense_email_owner', 'jkwisha.dev')));
-        Validator::make(['owner' => $owner.'@gmail.com'], ['owner' => ['required', 'email']])->validate();
+        $domain = Str::lower(trim((string) config('presentation.defense_email_domain', 'intellilearn.test')));
+        $legacyOwner = Str::lower(trim((string) config('presentation.defense_email_owner', 'jkwisha.dev')));
+        Validator::make([
+            'email' => 'account@'.$domain,
+            'legacy_email' => $legacyOwner.'@gmail.com',
+        ], [
+            'email' => ['required', 'email'],
+            'legacy_email' => ['required', 'email'],
+        ])->validate();
 
-        DB::transaction(function () use ($password, $owner): void {
+        DB::transaction(function () use ($password, $domain, $legacyOwner): void {
             $courses = [];
             foreach (self::INSTRUCTORS as $index => [$firstName, $lastName]) {
-                $email = $this->gmailAlias($owner, $firstName, $lastName, 'instructor');
-                $instructor = $this->account($email, $firstName, $lastName, 'instructor', $password, [
+                $email = $this->emailAddress($domain, $firstName, $lastName, 'instructor');
+                $legacyEmail = $this->legacyGmailAlias($legacyOwner, $firstName, $lastName, 'instructor');
+                $instructor = $this->account($email, $legacyEmail, $firstName, $lastName, 'instructor', $password, [
                     'year_level' => null,
                     'section' => null,
                     'student_id' => null,
@@ -78,11 +86,12 @@ class DefenseAccountsSeeder extends Seeder
                 foreach (self::LAST_NAMES as $lastName) {
                     $courseIndex = intdiv($studentNumber, 40);
                     $section = self::COURSES[$courseIndex][2];
-                    $email = $this->gmailAlias($owner, $firstName, $lastName);
-                    $student = $this->account($email, $firstName, $lastName, 'student', $password, [
+                    $email = $this->emailAddress($domain, $firstName, $lastName);
+                    $legacyEmail = $this->legacyGmailAlias($legacyOwner, $firstName, $lastName);
+                    $student = $this->account($email, $legacyEmail, $firstName, $lastName, 'student', $password, [
                         'year_level' => 'Fourth Year',
                         'section' => $section,
-                        'student_id' => 'DEF26-'.str_pad((string) ($studentNumber + 1), 4, '0', STR_PAD_LEFT),
+                        'student_id' => '26-'.str_pad((string) ($studentNumber + 1), 4, '0', STR_PAD_LEFT),
                     ]);
 
                     Enrollment::updateOrCreate([
@@ -99,15 +108,19 @@ class DefenseAccountsSeeder extends Seeder
 
     private function account(
         string $email,
+        string $legacyEmail,
         string $firstName,
         string $lastName,
         string $role,
         string $password,
         array $profile,
     ): User {
-        $user = User::firstOrNew(['email' => $email]);
+        $user = User::where('email', $email)->first()
+            ?? User::where('email', $legacyEmail)->first()
+            ?? new User;
         $isNew = ! $user->exists;
         $user->fill(array_merge($profile, [
+            'email' => $email,
             'first_name' => $firstName,
             'last_name' => $lastName,
             'role' => $role,
@@ -122,7 +135,17 @@ class DefenseAccountsSeeder extends Seeder
         return $user;
     }
 
-    private function gmailAlias(string $owner, string $firstName, string $lastName, ?string $suffix = null): string
+    private function emailAddress(string $domain, string $firstName, string $lastName, ?string $suffix = null): string
+    {
+        $parts = [Str::slug($firstName, '.'), Str::slug($lastName, '.')];
+        if ($suffix !== null) {
+            $parts[] = $suffix;
+        }
+
+        return implode('.', $parts).'@'.$domain;
+    }
+
+    private function legacyGmailAlias(string $owner, string $firstName, string $lastName, ?string $suffix = null): string
     {
         $parts = [Str::slug($firstName, '.'), Str::slug($lastName, '.')];
         if ($suffix !== null) {

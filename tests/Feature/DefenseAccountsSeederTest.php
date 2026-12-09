@@ -42,6 +42,7 @@ class DefenseAccountsSeederTest extends TestCase
         config([
             'presentation.defense_accounts_password' => 'DefenseAccounts2026!',
             'presentation.defense_email_owner' => 'jkwisha.dev',
+            'presentation.defense_email_domain' => 'intellilearn.test',
         ]);
     }
 
@@ -49,14 +50,15 @@ class DefenseAccountsSeederTest extends TestCase
     {
         $this->seed(DefenseAccountsSeeder::class);
 
-        $accounts = User::where('email', 'like', 'jkwisha.dev+%@gmail.com')->get();
+        $accounts = User::where('email', 'like', '%@intellilearn.test')->get();
         $this->assertCount(164, $accounts);
         $this->assertSame(4, $accounts->where('role', 'instructor')->count());
         $this->assertSame(160, $accounts->where('role', 'student')->count());
         $this->assertTrue($accounts->every(fn (User $user) => $user->hasVerifiedEmail() && $user->is_active));
-        $this->assertTrue($accounts->every(fn (User $user) => str_ends_with($user->email, '@gmail.com')));
+        $this->assertTrue($accounts->every(fn (User $user) => str_ends_with($user->email, '@intellilearn.test')));
         $this->assertTrue($accounts->every(fn (User $user) => ! preg_match('/^(student|instructor)\s*\d+$/i', $user->full_name)));
         $this->assertTrue($accounts->every(fn (User $user) => ! preg_match('/\+(student|instructor)\d+@/i', $user->email)));
+        $this->assertTrue($accounts->where('role', 'student')->every(fn (User $user) => preg_match('/^26-\d{4}$/', $user->student_id)));
 
         foreach (DefenseAccountsSeeder::COURSES as [$code, $name, $section]) {
             $course = Course::where('code', $code)->with('instructor')->firstOrFail();
@@ -81,6 +83,22 @@ class DefenseAccountsSeederTest extends TestCase
         $this->assertSame(4, Course::count());
         $this->assertSame(160, Enrollment::count());
         $this->assertTrue(Hash::check('StudentChanged2026!', $student->fresh()->password));
+    }
+
+    public function test_reseeding_migrates_legacy_gmail_aliases_without_replacing_the_user(): void
+    {
+        $legacy = User::factory()->create([
+            'first_name' => 'Elena',
+            'last_name' => 'Marquez',
+            'email' => 'jkwisha.dev+elena.marquez.instructor@gmail.com',
+            'role' => 'instructor',
+        ]);
+
+        $this->seed(DefenseAccountsSeeder::class);
+
+        $this->assertSame($legacy->id, User::where('email', 'elena.marquez.instructor@intellilearn.test')->firstOrFail()->id);
+        $this->assertDatabaseMissing('users', ['email' => 'jkwisha.dev+elena.marquez.instructor@gmail.com']);
+        $this->assertSame(164, User::count());
     }
 
     public function test_password_must_be_supplied_outside_source_control(): void
