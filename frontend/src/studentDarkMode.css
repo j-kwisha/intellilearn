@@ -148,16 +148,21 @@ body[data-student-theme="dark"] .content-area :is(.card, .course-card, .right-ca
   color: #e8edfa;
   border-color: #36445f;
 }
-body[data-student-theme="dark"] .student-course-unenroll-btn {
-  background: #412333;
-  color: #ffb4be;
-  border-color: #865063;
+body[data-student-theme="dark"] .student-course-menu-trigger,
+body[data-student-theme="dark"] .student-course-menu {
+  background: #111b30;
+  color: #d9e2f5;
+  border-color: #52617e;
 }
-body[data-student-theme="dark"] .student-course-unenroll-btn:hover {
-  background: #8f3b4b;
-  color: #fff;
-  border-color: #b75c6d;
+body[data-student-theme="dark"] .student-course-menu-trigger:hover,
+body[data-student-theme="dark"] .student-course-menu-trigger[aria-expanded="true"] {
+  background: #302652;
+  color: #d3c5ff;
+  border-color: #7a69bd;
 }
+body[data-student-theme="dark"] .student-course-menu-item--danger { color: #ffb4be; }
+body[data-student-theme="dark"] .student-course-menu-item--danger:hover,
+body[data-student-theme="dark"] .student-course-menu-item--danger:focus-visible { background: #412333; color: #ffd2d8; }
 body[data-student-theme="dark"] .student-course-modal {
   background: #19243a;
   color: #f0f3fc;

@@ -1453,42 +1453,77 @@ h1, h2, h3, h4, h5 {
 .courses-list { display: flex; flex-direction: column; gap: 14px; }
 
 .student-course-card-shell { position: relative; }
-.student-course-card-shell .course-card { padding-right: 156px; }
+.student-course-card-shell .course-card { padding-right: 72px; }
 
-.student-course-unenroll-btn {
+.student-course-options {
   position: absolute;
-  right: 82px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 1;
+  right: 18px;
+  top: 16px;
+  z-index: 3;
+}
+
+.student-course-menu-trigger {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-card);
+  color: var(--text-body);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 8px 13px;
-  border: 1px solid #e7a9ad;
-  border-radius: 10px;
-  background: #fff7f7;
-  color: #a9343c;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
   cursor: pointer;
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 
-.student-course-unenroll-btn:hover {
-  transform: translateY(-50%) translateY(-1px);
-  background: #a9343c;
-  border-color: #a9343c;
-  color: #fff;
+.student-course-menu-trigger:hover,
+.student-course-menu-trigger[aria-expanded="true"] {
+  transform: translateY(-1px);
+  background: var(--accent-light);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
-.student-course-unenroll-btn:focus-visible {
-  outline: 3px solid rgba(169, 52, 60, 0.25);
+.student-course-menu-trigger:focus-visible {
+  outline: 3px solid rgba(79, 70, 229, 0.25);
   outline-offset: 2px;
 }
+
+.student-course-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  width: 158px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+}
+
+.student-course-menu-item {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-body);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.student-course-menu-item--danger { color: #a9343c; }
+.student-course-menu-item--danger:hover,
+.student-course-menu-item--danger:focus-visible { background: #fff0f1; color: #8f2931; outline: none; }
 
 .student-course-modal-backdrop {
   position: fixed;
@@ -1572,9 +1607,8 @@ h1, h2, h3, h4, h5 {
 .student-course-modal-confirm:hover:not(:disabled) { background: #8f2931; }
 
 @media (max-width: 700px) {
-  .student-course-card-shell .course-card { padding-right: 24px; padding-bottom: 72px; }
-  .student-course-unenroll-btn { right: 24px; top: auto; bottom: 18px; transform: none; }
-  .student-course-unenroll-btn:hover { transform: translateY(-1px); }
+  .student-course-card-shell .course-card { padding-right: 68px; }
+  .student-course-options { right: 14px; top: 14px; }
 }
 
 @media (max-width: 440px) {

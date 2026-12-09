@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
-import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import ComputerIcon from '@mui/icons-material/Computer';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import EngineeringIcon from '@mui/icons-material/Engineering';
 import AutoStoriesIcon from '@mui/icons-material/AutoStories';
 import ScienceIcon from '@mui/icons-material/Science';
 import LogoutIcon from '@mui/icons-material/Logout';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 
 const courseColors = [
   { bg: '#EEF3FF', icon: <ComputerIcon fontSize="medium" sx={{ color: '#4c6ef5' }} /> },
@@ -119,6 +119,7 @@ export default function StudentCoursesListPage() {
   const [courseToLeave, setCourseToLeave] = useState(null);
   const [leavingCourse, setLeavingCourse] = useState(false);
   const [leaveError, setLeaveError] = useState('');
+  const [openCourseMenuId, setOpenCourseMenuId] = useState(null);
 
   const fetchCourses = () => {
     api.get('/courses')
@@ -128,6 +129,22 @@ export default function StudentCoursesListPage() {
   };
 
   useEffect(() => { fetchCourses(); }, []);
+
+  useEffect(() => {
+    if (openCourseMenuId === null) return undefined;
+
+    const closeMenu = () => setOpenCourseMenuId(null);
+    const closeMenuOnEscape = (event) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+
+    document.addEventListener('click', closeMenu);
+    document.addEventListener('keydown', closeMenuOnEscape);
+    return () => {
+      document.removeEventListener('click', closeMenu);
+      document.removeEventListener('keydown', closeMenuOnEscape);
+    };
+  }, [openCourseMenuId]);
 
   const handleJoined = (message) => {
     setShowJoinModal(false);
@@ -228,19 +245,35 @@ export default function StudentCoursesListPage() {
                     </strong>
                   </small>
                 </div>
-                <div className="course-card-action">
-                  <ArrowForwardIosIcon sx={{ fontSize: 14 }} />
-                </div>
                 </Link>
-                <button
-                  type="button"
-                  className="student-course-unenroll-btn"
-                  onClick={() => openUnenrollModal(course)}
-                  aria-label={`Unenroll from ${course.name}`}
-                >
-                  <LogoutIcon sx={{ fontSize: 17 }} />
-                  <span>Unenroll</span>
-                </button>
+                <div className="student-course-options" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    type="button"
+                    className="student-course-menu-trigger"
+                    onClick={() => setOpenCourseMenuId((current) => current === course.id ? null : course.id)}
+                    aria-label={`Course options for ${course.name}`}
+                    aria-haspopup="menu"
+                    aria-expanded={openCourseMenuId === course.id}
+                  >
+                    <MoreVertIcon sx={{ fontSize: 22 }} />
+                  </button>
+                  {openCourseMenuId === course.id && (
+                    <div className="student-course-menu" role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="student-course-menu-item student-course-menu-item--danger"
+                        onClick={() => {
+                          setOpenCourseMenuId(null);
+                          openUnenrollModal(course);
+                        }}
+                      >
+                        <LogoutIcon sx={{ fontSize: 17 }} />
+                        <span>Unenroll</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })
