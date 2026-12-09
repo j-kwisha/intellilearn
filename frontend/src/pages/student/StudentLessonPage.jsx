@@ -11,6 +11,7 @@ export default function StudentLessonPage() {
   const [loading, setLoading] = useState(true);
   const [markError, setMarkError] = useState('');
   const [autoMarked, setAutoMarked] = useState(false);
+  const [isMarking, setIsMarking] = useState(false);
   const startTime = useRef(null);
   const timerRef = useRef(null);
   const markedRef = useRef(false);
@@ -29,6 +30,7 @@ export default function StudentLessonPage() {
   const markAsDone = useCallback(async () => {
     if (markedRef.current) return;
     markedRef.current = true;
+    setIsMarking(true);
     setMarkError('');
     const secondsSpent = Math.round((Date.now() - (startTime.current ?? Date.now())) / 1000);
     try {
@@ -42,6 +44,8 @@ export default function StudentLessonPage() {
       console.error(err);
       markedRef.current = false;
       setMarkError(err.response?.data?.message || 'Could not mark lesson as done. Please try again.');
+    } finally {
+      setIsMarking(false);
     }
   }, [courseId, lessonId]);
 
@@ -74,12 +78,7 @@ export default function StudentLessonPage() {
 
   if (!lesson) return <p className="text-slate-500">Lesson not found.</p>;
 
-  const statusColors = {
-    pending: 'bg-slate-100 text-slate-600',
-    in_progress: 'bg-amber-100 text-amber-700',
-    done: 'bg-emerald-100 text-emerald-700',
-    missing: 'bg-red-100 text-red-700',
-  };
+  const statusClass = `lesson-progress-badge lesson-progress-badge--${(lesson.my_progress || 'pending').replace('_', '-')}`;
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -102,9 +101,8 @@ export default function StudentLessonPage() {
               </span>
             )}
           </div>
-          <span className={`text-xs font-medium px-2.5 py-1 rounded-full capitalize shrink-0
-            ${statusColors[lesson.my_progress] || statusColors.pending}`}>
-            {lesson.my_progress || 'pending'}
+          <span className={statusClass}>
+            {(lesson.my_progress || 'pending').replace('_', ' ')}
           </span>
         </div>
         {lesson.description && (
@@ -157,6 +155,18 @@ export default function StudentLessonPage() {
       )}
 
       {/* Auto-done countdown — hidden from students, runs silently in background */}
+
+      {lesson.my_progress !== 'done' && !autoMarked && (
+        <div className="lesson-complete-panel">
+          <div>
+            <h3>Finished reviewing this lesson?</h3>
+            <p>Mark it as done so your course progress stays up to date.</p>
+          </div>
+          <button type="button" onClick={markAsDone} disabled={isMarking} className="lesson-mark-done-btn">
+            {isMarking ? 'Saving...' : 'Mark as Done'}
+          </button>
+        </div>
+      )}
 
       {/* Error message */}
       {markError && (

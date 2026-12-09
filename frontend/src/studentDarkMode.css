@@ -218,6 +218,84 @@ body[data-student-theme="dark"] .content-area .badge-amber { background: #4b3922
 body[data-student-theme="dark"] .content-area .badge-red { background: #4b2735; color: #ffb4be; }
 body[data-student-theme="dark"] .content-area .badge-blue,
 body[data-student-theme="dark"] .content-area .badge-purple { background: #302652; color: #d3c5ff; }
+
+.lesson-progress-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.lesson-progress-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 86px;
+  padding: 5px 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.lesson-progress-badge--pending { background: #eef2f7; color: #475569; border-color: #d8e0ea; }
+.lesson-progress-badge--in-progress { background: #fff1bd; color: #754800; border-color: #e8c866; }
+.lesson-progress-badge--done { background: #d9f7e7; color: #11643f; border-color: #91dbb4; }
+.lesson-progress-badge--missing { background: #ffe1e5; color: #a1263a; border-color: #f4a8b4; }
+.lesson-mark-done-btn {
+  min-height: 36px;
+  padding: 8px 13px;
+  border: 1px solid #5b49aa;
+  border-radius: 9px;
+  background: #6652bd;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.lesson-mark-done-btn:hover:not(:disabled) { background: #513c9e; border-color: #513c9e; transform: translateY(-1px); }
+.lesson-mark-done-btn:focus-visible { outline: 3px solid rgba(102, 82, 189, .28); outline-offset: 2px; }
+.lesson-mark-done-btn:disabled { cursor: wait; opacity: .68; }
+.lesson-progress-error {
+  padding: 12px 14px;
+  border: 1px solid #f1a3af;
+  border-radius: 10px;
+  background: #fff0f2;
+  color: #9f2539;
+  font-size: 13px;
+  font-weight: 650;
+}
+.lesson-complete-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 17px 19px;
+  border: 1px solid #d7dfea;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.lesson-complete-panel h3 { color: #1e293b; font-size: 14px; font-weight: 750; }
+.lesson-complete-panel p { margin-top: 3px; color: #64748b; font-size: 12px; }
+body[data-student-theme="dark"] .lesson-progress-badge--pending { background: #34415d; color: #e4eaf7; border-color: #52617e; }
+body[data-student-theme="dark"] .lesson-progress-badge--in-progress { background: #4b3922; color: #ffdf9a; border-color: #806943; }
+body[data-student-theme="dark"] .lesson-progress-badge--done { background: #1c473c; color: #b5f5d0; border-color: #426e62; }
+body[data-student-theme="dark"] .lesson-progress-badge--missing { background: #4b2735; color: #ffb4be; border-color: #865063; }
+body[data-student-theme="dark"] .lesson-mark-done-btn { background: #7655d9; color: #fff; border-color: #9b84eb; }
+body[data-student-theme="dark"] .lesson-mark-done-btn:hover:not(:disabled) { background: #8768e6; border-color: #b09cf2; }
+body[data-student-theme="dark"] .lesson-progress-error { background: #412333; color: #ffb4be; border-color: #865063; }
+body[data-student-theme="dark"] .lesson-complete-panel { background: #19243a; border-color: #445371; }
+body[data-student-theme="dark"] .lesson-complete-panel h3 { color: #f0f3fc; }
+body[data-student-theme="dark"] .lesson-complete-panel p { color: #b9c6de; }
+@media (max-width: 640px) {
+  .lesson-progress-actions { flex-direction: column; align-items: flex-end; }
+  .lesson-complete-panel { align-items: stretch; flex-direction: column; }
+}
 body[data-student-theme="dark"] .mc-window { background: #19243a !important; border-color: #445371 !important; color: #e8edfa; }
 body[data-student-theme="dark"] .mc-bot-bubble,
 body[data-student-theme="dark"] .mc-loading-bubble { background: #2b3955 !important; color: #f0f3fc !important; }

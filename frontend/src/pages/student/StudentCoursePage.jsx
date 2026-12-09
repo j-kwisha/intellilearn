@@ -19,6 +19,8 @@ export default function StudentCoursePage() {
     return next;
   }, { replace: true });
   const [loading, setLoading] = useState(true);
+  const [updatingLessonId, setUpdatingLessonId] = useState(null);
+  const [progressError, setProgressError] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -37,6 +39,26 @@ export default function StudentCoursePage() {
       .finally(() => setLoading(false));
   }, [courseId]);
 
+  const markLessonDone = async (lessonId) => {
+    setUpdatingLessonId(lessonId);
+    setProgressError('');
+    try {
+      const response = await api.put(`/courses/${courseId}/lessons/${lessonId}/progress`, {
+        status: 'done',
+        time_spent_seconds: 0,
+      });
+      const status = response.data?.progress?.status || 'done';
+      setLessons((current) => current.map((lesson) => (
+        lesson.id === lessonId ? { ...lesson, my_progress: status } : lesson
+      )));
+    } catch (error) {
+      console.error(error);
+      setProgressError(error.response?.data?.message || 'Could not mark the lesson as done. Please try again.');
+    } finally {
+      setUpdatingLessonId(null);
+    }
+  };
+
   if (loading) {
     return <div className="flex items-center justify-center h-64">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
@@ -45,12 +67,8 @@ export default function StudentCoursePage() {
 
   if (!course) return <p className="text-slate-500">Course not found.</p>;
 
-  const statusColors = {
-    pending: 'bg-slate-100 text-slate-600',
-    in_progress: 'bg-amber-100 text-amber-700',
-    done: 'bg-emerald-100 text-emerald-700',
-    missing: 'bg-red-100 text-red-700',
-  };
+  const statusClass = (status) => `lesson-progress-badge lesson-progress-badge--${(status || 'pending').replace('_', '-')}`;
+  const statusLabel = (status) => (status || 'pending').replace('_', ' ');
 
   return (
     <div className="space-y-6">
@@ -77,35 +95,52 @@ export default function StudentCoursePage() {
       {/* Lessons tab */}
       {tab === 'lessons' && (
         <div className="space-y-3">
+          {progressError && (
+            <p role="alert" className="lesson-progress-error">{progressError}</p>
+          )}
           {lessons.length === 0 ? (
             <p className="text-slate-500 bg-white rounded-xl border border-slate-200 p-6 text-center">
               No lessons available yet.
             </p>
           ) : (
             lessons.map((lesson) => (
-              <Link
+              <div
                 key={lesson.id}
-                to={`/student/courses/${courseId}/lessons/${lesson.id}`}
-                className="block bg-white rounded-xl border border-slate-200 p-5 hover:border-indigo-300 
-                  hover:shadow-sm transition-all duration-150"
+                className="bg-white rounded-xl border border-slate-200 p-5 hover:border-indigo-300 hover:shadow-sm transition-all duration-150"
               >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-semibold text-slate-800">
-                      Lesson {lesson.order + 1}: {lesson.title}
-                    </h4>
-                    {lesson.topic && (
-                      <span className="inline-block mt-1.5 text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full">
-                        {lesson.topic}
-                      </span>
+                <div className="flex items-center justify-between gap-4">
+                  <Link
+                    to={`/student/courses/${courseId}/lessons/${lesson.id}`}
+                    className="min-w-0 flex-1 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500"
+                  >
+                    <div>
+                      <h4 className="font-semibold text-slate-800">
+                        Lesson {lesson.order + 1}: {lesson.title}
+                      </h4>
+                      {lesson.topic && (
+                        <span className="inline-block mt-1.5 text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full">
+                          {lesson.topic}
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                  <div className="lesson-progress-actions">
+                    <span className={statusClass(lesson.my_progress)}>
+                      {statusLabel(lesson.my_progress)}
+                    </span>
+                    {lesson.my_progress !== 'done' && (
+                      <button
+                        type="button"
+                        onClick={() => markLessonDone(lesson.id)}
+                        disabled={updatingLessonId === lesson.id}
+                        className="lesson-mark-done-btn"
+                      >
+                        {updatingLessonId === lesson.id ? 'Saving...' : 'Mark as Done'}
+                      </button>
                     )}
                   </div>
-                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full capitalize
-                    ${statusColors[lesson.my_progress] || statusColors.pending}`}>
-                    {lesson.my_progress || 'pending'}
-                  </span>
                 </div>
-              </Link>
+              </div>
             ))
           )}
         </div>
