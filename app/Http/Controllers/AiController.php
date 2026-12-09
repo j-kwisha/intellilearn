@@ -75,7 +75,9 @@ class AiController extends Controller
             ->get();
 
         $totalAssessments = Assessment::where('course_id', $course->id)
-            ->where('is_published', true)->count();
+            ->where('is_published', true)
+            ->where('type', '!=', 'paper_based')
+            ->count();
 
         $results = [];
 
@@ -146,7 +148,9 @@ class AiController extends Controller
         foreach ($enrollments as $enrollment) {
             $course = $enrollment->course;
             $totalAssessments = Assessment::where('course_id', $course->id)
-                ->where('is_published', true)->count();
+                ->where('is_published', true)
+                ->where('type', '!=', 'paper_based')
+                ->count();
 
             $metrics = $this->computeStudentMetrics($user->id, $course->id, $totalAssessments);
             $manualCalculation = $forceCourseId === $course->id;
@@ -428,6 +432,13 @@ class AiController extends Controller
 
     private function computeStudentMetrics(int $studentId, int $courseId, int $totalAssessments): array
     {
+        $now = now();
+        $assessments = Assessment::query()
+            ->where('course_id', $courseId)
+            ->where('is_published', true)
+            ->where('type', '!=', 'paper_based')
+            ->get(['id', 'available_from', 'due_date']);
+
         // Quiz average from graded submissions
         $submissions = Submission::where('user_id', $studentId)
             ->where('status', 'graded')
@@ -439,19 +450,36 @@ class AiController extends Controller
             : 0;
         $quizSubmissionCount = $submissions->pluck('assessment_id')->unique()->count();
 
-        // Submission rate
-        $submittedCount = Submission::where('user_id', $studentId)
-            ->whereHas('assessment', fn($q) => $q->where('course_id', $courseId))
+        $submittedIds = Submission::where('user_id', $studentId)
+            ->whereIn('assessment_id', $assessments->pluck('id'))
             ->whereIn('status', ['submitted', 'graded'])
             ->distinct()
-            ->count('assessment_id');
+            ->pluck('assessment_id');
+        $submittedCount = $submittedIds->count();
 
-        $submissionRate = $totalAssessments > 0
-            ? round($submittedCount / $totalAssessments, 2)
+        // Only assessments whose deadline has arrived can reduce the submission
+        // rate. An early submission is also an eligible opportunity, but an
+        // unfinished future assessment must not count against the student.
+        $eligibleAssessments = $assessments->filter(function (Assessment $assessment) use ($submittedIds, $now): bool {
+            if ($assessment->available_from && $assessment->available_from->gt($now)) return false;
+
+            return $submittedIds->contains($assessment->id)
+                || ! $assessment->due_date
+                || $assessment->due_date->lte($now);
+        });
+        $eligibleIds = $eligibleAssessments->pluck('id');
+        $eligibleSubmittedCount = $submittedIds->intersect($eligibleIds)->count();
+
+        $submissionRate = $eligibleAssessments->isNotEmpty()
+            ? round($eligibleSubmittedCount / $eligibleAssessments->count(), 2)
             : 0;
 
-        // Missed tasks
-        $missedTasks = max(0, $totalAssessments - $submittedCount);
+        // A task is missed only after its due date passes without a submission.
+        $missedTasks = $assessments->filter(fn (Assessment $assessment) =>
+            $assessment->due_date
+            && $assessment->due_date->lt($now)
+            && ! $submittedIds->contains($assessment->id)
+        )->count();
 
         // Login count (approximate: number of distinct submission days as proxy)
         $loginCount = Submission::where('user_id', $studentId)

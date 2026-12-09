@@ -113,11 +113,14 @@ class PresentationSeederTest extends TestCase
         $metrics = fn ($name) => $method->invoke(app(AiController::class), $this->user($name)->id, $course->id, 5);
         $high = $metrics('isabella.santos'); $risk = $metrics('alyssa.delacruz');
         $this->assertSame(100.0, (float) $high['quiz_avg']);
-        $this->assertSame(.8, $high['submission_rate']);
+        // The fifth assessment is not due yet, so it must not reduce the
+        // student's current submission rate or count as missed work.
+        $this->assertSame(1.0, $high['submission_rate']);
+        $this->assertSame(0, $high['missed_tasks']);
         $this->assertSame(4, $high['login_count']);
         $this->assertSame(20.0, (float) $risk['quiz_avg']);
-        $this->assertSame(.2, $risk['submission_rate']);
-        $this->assertSame(4, $risk['missed_tasks']);
+        $this->assertSame(.25, $risk['submission_rate']);
+        $this->assertSame(3, $risk['missed_tasks']);
         $this->assertLessThan($high['login_count'], $risk['login_count']);
         $improving = Submission::where('user_id', $this->user('sofia.ramos')->id)->whereHas('assessment', fn ($q) => $q->where('course_id', $course->id)->where('type', 'quiz'))->orderBy('submitted_at')->pluck('percentage');
         $this->assertSame(['40.00', '80.00'], $improving->all());

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContextStore';
 import api from '../../services/api';
+import { shouldProcessDashboardRisk } from '../../services/dashboardRisk';
 import ProfileAvatar from '../../components/shared/ProfileAvatar';
 import ThemeSwitch from '../../components/shared/ThemeSwitch';
 import useSiteTheme from '../../hooks/useSiteTheme';
@@ -167,6 +168,10 @@ export default function InstructorDashboard() {
             const riskRes = await api.get(`/ai/courses/${course.id}/student-risk`);
             const results = riskRes.data?.results || [];
             results.forEach((r) => {
+              // Never estimate risk for students the backend marked as not
+              // assessed, and never override a confirmed safe prediction.
+              if (!shouldProcessDashboardRisk(r)) return;
+
               const name = `${r.student.first_name} ${r.student.last_name}`;
               const m = r.metrics || {};
 
@@ -184,7 +189,8 @@ export default function InstructorDashboard() {
                 return;
               }
 
-              // AI service down or student not assessed — use same thresholds as /instructor/stats
+              // AI service down for an otherwise assessed student: use the
+              // same thresholds as /instructor/stats.
               // quiz_avg < 70 || submission_rate < 0.6 || missed_tasks > 3
               const quizAtRisk = m.quiz_avg != null && m.quiz_avg < 70;
               const rateAtRisk = m.submission_rate != null && m.submission_rate < 0.6;
@@ -218,12 +224,12 @@ export default function InstructorDashboard() {
           }
         }
 
-        if (riskStudents.length > 0) setAtRisk(riskStudents);
+        setAtRisk(riskStudents);
         // Sync the at-risk count with what we actually found
         // (if AI found more/less than stats endpoint, show actual list count)
         setStats(prev => ({
           ...prev,
-          at_risk_students: riskStudents.length > 0 ? riskStudents.length : (prev.at_risk_students ?? 0),
+          at_risk_students: riskStudents.length,
         }));
 
       } catch (err) {
