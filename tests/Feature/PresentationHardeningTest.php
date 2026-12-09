@@ -264,6 +264,66 @@ class PresentationHardeningTest extends TestCase
         $this->assertDatabaseCount('enrollments', 1);
     }
 
+    public function test_student_can_leave_only_their_own_active_course_and_rejoin_later(): void
+    {
+        $instructor = User::factory()->create(['role' => 'instructor']);
+        $student = User::factory()->create(['role' => 'student']);
+        $otherStudent = User::factory()->create(['role' => 'student']);
+        $course = $this->course($instructor);
+        $course->update(['join_code' => 'LEAVE123']);
+        Enrollment::create(['course_id' => $course->id, 'user_id' => $student->id, 'status' => 'active']);
+        Enrollment::create(['course_id' => $course->id, 'user_id' => $otherStudent->id, 'status' => 'active']);
+
+        Sanctum::actingAs($student);
+        $this->postJson("/api/courses/{$course->id}/leave", ['user_id' => $otherStudent->id])
+            ->assertOk()
+            ->assertJsonPath('message', 'You have unenrolled from Fixture Course.');
+
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'status' => 'dropped',
+        ]);
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $otherStudent->id,
+            'status' => 'active',
+        ]);
+        $this->getJson('/api/courses')->assertOk()->assertJsonCount(0, 'courses');
+
+        $this->postJson('/api/courses/join', ['code' => 'leave123'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Successfully re-enrolled in Fixture Course.');
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_course_leave_endpoint_rejects_non_students_and_inactive_enrollments(): void
+    {
+        $instructor = User::factory()->create(['role' => 'instructor']);
+        $student = User::factory()->create(['role' => 'student']);
+        $course = $this->course($instructor);
+
+        Sanctum::actingAs($instructor);
+        $this->postJson("/api/courses/{$course->id}/leave")->assertForbidden();
+
+        Sanctum::actingAs($student);
+        $this->postJson("/api/courses/{$course->id}/leave")
+            ->assertNotFound()
+            ->assertJsonPath('message', 'You are not actively enrolled in this course.');
+
+        Enrollment::create(['course_id' => $course->id, 'user_id' => $student->id, 'status' => 'dropped']);
+        $this->postJson("/api/courses/{$course->id}/leave")->assertNotFound();
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'status' => 'dropped',
+        ]);
+    }
+
     public function test_role_changes_cannot_invalidate_existing_course_assignments_or_enrollments(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

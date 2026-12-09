@@ -85,6 +85,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/courses/{course}', [CourseController::class, 'destroy']);
     Route::post('/courses/{course}/enroll', [CourseController::class, 'enroll']);
     Route::post('/courses/{course}/unenroll', [CourseController::class, 'unenroll']);
+    Route::post('/courses/{course}/leave', [CourseController::class, 'leave']);
     Route::get('/courses/{course}/students', [CourseController::class, 'students']);
     Route::post('/courses/{course}/generate-code', [CourseController::class, 'generateCode']);
     Route::delete('/courses/{course}/join-code', [CourseController::class, 'revokeCode']);

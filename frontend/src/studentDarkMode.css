@@ -148,6 +148,34 @@ body[data-student-theme="dark"] .content-area :is(.card, .course-card, .right-ca
   color: #e8edfa;
   border-color: #36445f;
 }
+body[data-student-theme="dark"] .student-course-unenroll-btn {
+  background: #412333;
+  color: #ffb4be;
+  border-color: #865063;
+}
+body[data-student-theme="dark"] .student-course-unenroll-btn:hover {
+  background: #8f3b4b;
+  color: #fff;
+  border-color: #b75c6d;
+}
+body[data-student-theme="dark"] .student-course-modal {
+  background: #19243a;
+  color: #f0f3fc;
+  border-color: #445371;
+}
+body[data-student-theme="dark"] .student-course-modal p { color: #c9d2e6; }
+body[data-student-theme="dark"] .student-course-modal-icon,
+body[data-student-theme="dark"] .student-course-modal-error {
+  background: #412333;
+  color: #ffb4be;
+  border-color: #865063;
+}
+body[data-student-theme="dark"] .student-course-modal-cancel {
+  background: #111b30;
+  color: #e8edfa;
+  border-color: #52617e;
+}
+body[data-student-theme="dark"] .student-course-modal-cancel:hover:not(:disabled) { background: #293956; }
 body[data-student-theme="dark"] .content-area :is(.bg-indigo-50, .bg-purple-50, .bg-violet-50, .bg-blue-50) {
   background-color: #252347;
   border-color: #514a83;

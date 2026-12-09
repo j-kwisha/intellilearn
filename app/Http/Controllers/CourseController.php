@@ -279,6 +279,40 @@ class CourseController extends Controller
     }
 
     /**
+     * LET A STUDENT LEAVE A COURSE
+     *
+     * POST /api/courses/{id}/leave
+     *
+     * Students may only drop their own active enrollment. The enrollment row is
+     * retained so existing submissions and grades remain available for records.
+     */
+    public function leave(Request $request, Course $course): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user->isStudent()) {
+            return response()->json([
+                'message' => 'Only students can unenroll themselves from a course.',
+            ], 403);
+        }
+
+        $updated = Enrollment::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->where('status', 'active')
+            ->update(['status' => 'dropped']);
+
+        if ($updated === 0) {
+            return response()->json([
+                'message' => 'You are not actively enrolled in this course.',
+            ], 404);
+        }
+
+        return response()->json([
+            'message' => 'You have unenrolled from ' . $course->name . '.',
+        ]);
+    }
+
+    /**
      * LIST ALL STUDENTS IN A COURSE
      *
      * GET /api/courses/{id}/students
