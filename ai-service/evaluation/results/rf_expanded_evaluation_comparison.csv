@@ -1,0 +1,4 @@
+evaluation,accuracy,precision,recall,f1_score,specificity
+Expanded 80-record 5-fold CV,1.0,1.0,1.0,1.0,1.0
+Expanded 80-record leave-one-course-out,1.0,1.0,1.0,1.0,1.0
+Original 20-record model tested on expanded 80,0.9,1.0,0.6666666666666666,0.8,1.0

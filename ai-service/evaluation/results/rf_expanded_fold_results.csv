@@ -1,0 +1,6 @@
+fold,training_records,testing_records,accuracy,precision,recall,f1_score,specificity
+1,64,16,1.0,1.0,1.0,1.0,1.0
+2,64,16,1.0,1.0,1.0,1.0,1.0
+3,64,16,1.0,1.0,1.0,1.0,1.0
+4,64,16,1.0,1.0,1.0,1.0,1.0
+5,64,16,1.0,1.0,1.0,1.0,1.0
