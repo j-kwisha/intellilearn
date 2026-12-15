@@ -116,7 +116,9 @@ class PdfQuizImportService
             if ($type === 'multiple_choice' && count($options) === 2 && array_map('strtolower', $options) === ['true', 'false']) $type = 'true_false';
             if ($type === 'true_false' && !$options) $options = ['True', 'False'];
             $points = 1;
-            if (preg_match('/[\[(](\d+(?:\.\d{1,2})?)\s*(?:points?|pts?)\s*[\])]/iu', $stemText, $pointMatch) && (float) $pointMatch[1] > 0) $points = (float) $pointMatch[1];
+            if (preg_match('/[\[(](\d+(?:\.\d{1,2})?)\s*(?:points?|pts?)\s*[\])]/iu', $stemText, $pointMatch) && (float) $pointMatch[1] > 0) {
+                $points = max(1, (int) round((float) $pointMatch[1]));
+            }
             else $defaultPoints++;
 
             $answer = $answerCount > 1 ? null : ($explicitAnswer ?? ($numberCounts[$block['source_number']] === 1 ? ($keys[$block['source_number']] ?? null) : null));

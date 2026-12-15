@@ -243,7 +243,7 @@ class PresentationSeederTest extends TestCase
         Sanctum::actingAs($this->user('adrian.mendoza'));
         $path = "/api/courses/{$course->id}/assessments";
         // Midnight in Manila is 16:00 UTC on the preceding day.
-        $created = $this->postJson($path, ['title' => 'Local day assessment', 'type' => 'quiz', 'max_attempts' => 1,
+        $created = $this->postJson($path, ['title' => 'Local day assessment', 'type' => 'quiz', 'max_attempts' => 1, 'lesson_id' => $course->lessons()->firstOrFail()->id,
             'available_from' => '2026-10-05T16:00:00.000Z', 'due_date' => '2026-10-06T15:59:59.000Z', 'is_published' => true,
         ])->assertCreated()->json('assessment.id');
         Sanctum::actingAs($this->user('isabella.santos'));
@@ -257,8 +257,9 @@ class PresentationSeederTest extends TestCase
         $this->putJson($path . "/{$created}", ['due_date' => '2026-10-05T15:00:00Z'])->assertUnprocessable();
         $otherLesson = Course::where('code', 'IT 323')->first()->lessons()->first();
         $this->putJson($path . "/{$created}", ['lesson_id' => $otherLesson->id])->assertUnprocessable();
+        $this->putJson($path . "/{$created}", ['lesson_id' => null])->assertUnprocessable();
         $this->putJson($path . "/{$created}", ['time_limit_minutes' => null, 'available_from' => null,
-            'due_date' => null, 'lesson_id' => null])->assertOk()->assertJsonPath('assessment.time_limit_minutes', null)
+            'due_date' => null])->assertOk()->assertJsonPath('assessment.time_limit_minutes', null)
             ->assertJsonPath('assessment.available_from', null)->assertJsonPath('assessment.due_date', null);
     }
 
@@ -270,7 +271,7 @@ class PresentationSeederTest extends TestCase
         $path = "/api/courses/{$course->id}/assessments";
 
         $assessmentId = $this->postJson($path, [
-            'title' => 'Optional passing score', 'type' => 'quiz', 'max_attempts' => 1, 'passing_score' => '',
+            'title' => 'Optional passing score', 'type' => 'quiz', 'max_attempts' => 1, 'lesson_id' => $course->lessons()->firstOrFail()->id, 'passing_score' => '',
         ])->assertCreated()->assertJsonPath('assessment.passing_score', null)->json('assessment.id');
 
         $this->putJson("{$path}/{$assessmentId}", ['passing_score' => ''])
@@ -297,13 +298,13 @@ class PresentationSeederTest extends TestCase
         $course = Course::where('code', 'IT 321')->firstOrFail();
         $path = "/api/courses/{$course->id}/assessments";
         Sanctum::actingAs($this->user('adrian.mendoza'));
-        $today = $this->postJson($path, ['title' => 'Today security quiz', 'type' => 'quiz', 'max_attempts' => 1,
+        $today = $this->postJson($path, ['title' => 'Today security quiz', 'type' => 'quiz', 'max_attempts' => 1, 'lesson_id' => $course->lessons()->firstOrFail()->id,
             'available_from' => '2026-10-05T16:00:00.000Z', 'due_date' => '2026-10-06T15:59:59.000Z', 'is_published' => false,
         ])->assertCreated()->assertJsonPath('assessment.is_published', true)->json('assessment.id');
-        $future = $this->postJson($path, ['title' => 'Tomorrow security quiz', 'type' => 'quiz', 'max_attempts' => 1,
+        $future = $this->postJson($path, ['title' => 'Tomorrow security quiz', 'type' => 'quiz', 'max_attempts' => 1, 'lesson_id' => $course->lessons()->firstOrFail()->id,
             'available_from' => '2026-10-06T16:00:00.000Z', 'is_published' => false,
         ])->assertCreated()->assertJsonPath('assessment.is_published', true)->json('assessment.id');
-        $draft = $this->postJson($path, ['title' => 'Unscheduled draft', 'type' => 'quiz', 'max_attempts' => 1,
+        $draft = $this->postJson($path, ['title' => 'Unscheduled draft', 'type' => 'quiz', 'max_attempts' => 1, 'lesson_id' => $course->lessons()->firstOrFail()->id,
             'is_published' => false,
         ])->assertCreated()->assertJsonPath('assessment.is_published', false)->json('assessment.id');
         Sanctum::actingAs($this->user('isabella.santos'));
@@ -323,7 +324,7 @@ class PresentationSeederTest extends TestCase
         $course = Course::where('code', 'IT 321')->firstOrFail();
         $path = "/api/courses/{$course->id}/assessments";
         Sanctum::actingAs($this->user('adrian.mendoza'));
-        $id = $this->postJson($path, ['title' => 'Scheduled essay', 'type' => 'quiz', 'max_attempts' => 1,
+        $id = $this->postJson($path, ['title' => 'Scheduled essay', 'type' => 'quiz', 'max_attempts' => 1, 'lesson_id' => $course->lessons()->firstOrFail()->id,
             'available_from' => '2026-10-05T16:00:00Z', 'is_published' => true, 'defer_publication' => true,
         ])->assertCreated()->assertJsonPath('assessment.is_published', false)->json('assessment.id');
         Sanctum::actingAs($this->user('isabella.santos'));
@@ -353,7 +354,7 @@ class PresentationSeederTest extends TestCase
         $course = Course::where('code', 'IT 321')->firstOrFail();
         $path = "/api/courses/{$course->id}/assessments";
         Sanctum::actingAs($this->user('adrian.mendoza'));
-        $id = $this->postJson($path, ['title' => 'Scheduled security worksheet', 'type' => 'paper_based', 'max_attempts' => 1,
+        $id = $this->postJson($path, ['title' => 'Scheduled security worksheet', 'type' => 'paper_based', 'max_attempts' => 1, 'lesson_id' => $course->lessons()->firstOrFail()->id,
             'available_from' => '2026-10-05T16:00:00Z', 'is_published' => false, 'defer_publication' => true,
         ])->assertCreated()->assertJsonPath('assessment.is_published', false)->json('assessment.id');
         $this->post($path . "/{$id}/upload-file", ['file' => \Illuminate\Http\UploadedFile::fake()->create('Security worksheet.pdf', 10, 'application/pdf')],

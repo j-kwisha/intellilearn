@@ -311,10 +311,10 @@ export default function StudentQuizPage() {
               <p className={`text-5xl font-bold mt-4 ${
                 result.percentage >= 75 ? 'text-emerald-600' : 'text-red-500'
               }`}>
-                {result.percentage}%
+                {Math.round(Number(result.percentage))}%
               </p>
               <p className="text-slate-600 mt-2">
-                {result.score} / {result.total_points} points
+                {Math.round(Number(result.score))} / {Math.round(Number(result.total_points))} points
               </p>
               <p className="text-sm text-slate-500 mt-1">
                 {assessment.passing_score != null ? `${result.percentage >= Number(assessment.passing_score) ? 'Passed' : 'Not passed'} · Passing score ${assessment.passing_score}%` : (result.percentage >= 75 ? 'Great job!' : 'Keep studying — you can do better!')}
@@ -397,7 +397,7 @@ export default function StudentQuizPage() {
                 )}
                 {typeof answer.is_correct === 'boolean' && (
                   <p className={`text-xs mt-1 font-medium ${answer.is_correct ? 'text-emerald-600' : 'text-red-500'}`}>
-                    {answer.is_correct ? '✓ Correct' : '✗ Incorrect'} — {answer.points_earned ?? 0} pts
+                    {answer.is_correct ? '✓ Correct' : '✗ Incorrect'} — {Math.round(Number(answer.points_earned ?? 0))} pts
                   </p>
                 )}
                 {answer.points_earned === null && answer.question?.type === 'essay' && (
@@ -440,10 +440,11 @@ export default function StudentQuizPage() {
       <div className="max-w-lg mx-auto">
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
           <h2 className="text-xl font-bold text-slate-800">{assessment.title}</h2>
+          {assessment.lesson && <p className="text-sm font-medium text-indigo-700 mt-2">Lesson {assessment.lesson.order + 1}: {assessment.lesson.title}</p>}
           {assessment.assessment_stage && assessment.assessment_stage !== 'regular' && <p className="text-xs mt-2 text-indigo-600">{assessment.assessment_stage === 'pre_test' ? 'Pre-test' : 'Post-test'} · Stored for knowledge-gain reporting; excluded from your course grade.</p>}
           <div className="flex justify-center gap-4 mt-4 text-sm text-slate-500">
             <span>{assessment.questions?.length} questions</span>
-            <span>{assessment.total_points} points</span>
+            <span>{Math.round(Number(assessment.total_points))} points</span>
             {assessment.time_limit_minutes && <span>⏱ {assessment.time_limit_minutes} min</span>}
           </div>
           {assessment.description && (
@@ -508,6 +509,7 @@ export default function StudentQuizPage() {
 
       <div className="bg-white rounded-xl border border-slate-200 p-5">
         <h2 className="text-lg font-bold text-slate-800">{assessment.title}</h2>
+        {assessment.lesson && <p className="text-xs font-medium text-indigo-700 mt-1">Lesson {assessment.lesson.order + 1}: {assessment.lesson.title}</p>}
         <p className="text-sm text-slate-500 mt-1">
           Answer all questions, then click Submit.
         </p>
@@ -531,7 +533,7 @@ export default function StudentQuizPage() {
             <span className="text-indigo-600 font-bold mr-2">Q{idx + 1}.</span>
             {q.question_text}
           </p>
-          <p className="text-xs text-slate-400 mt-1">{q.points} points · {q.type.replace('_', ' ')}</p>
+          <p className="text-xs text-slate-400 mt-1">{Math.round(Number(q.points))} points · {q.type.replace('_', ' ')}</p>
 
           <div className="mt-4">
             {(q.type === 'multiple_choice' || q.type === 'true_false') && q.options ? (

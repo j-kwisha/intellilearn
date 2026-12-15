@@ -21,7 +21,7 @@ export default function InstructorCreateAssessmentPage() {
 
   // Assessment form — total_points removed (auto-calculated from questions)
   const [form, setForm] = useState({
-    title: '', description: '', type: 'quiz', topic: '',
+    title: '', description: '', type: 'quiz', topic: '', lesson_id: '',
     time_limit_minutes: '', max_attempts: 1, is_published: false,
     available_from: '', due_date: '', score_visibility: 'immediate', assessment_stage: 'regular',
     passing_score: '', allow_late_submissions: false, shuffle_questions: false, shuffle_choices: false,
@@ -64,11 +64,6 @@ export default function InstructorCreateAssessmentPage() {
       .catch(err => setLessonLoadError(err.response?.data?.message || 'Could not load lessons for this course.'));
   }, [courseId]);
 
-  const handleLessonSourceChange = (lessonId) => {
-    setQuizDraftLessonId(lessonId);
-    setQuizDraftError('');
-  };
-
   useEffect(() => {
     if (!quizDraftRetryUntil) return undefined;
     const timer = window.setInterval(() => {
@@ -93,6 +88,7 @@ export default function InstructorCreateAssessmentPage() {
   }
 
   const validateAssessmentForm = () => {
+    if (!form.lesson_id) return 'Choose the lesson for this assessment first.';
     if (!form.title.trim()) return 'Assessment title is required.';
     if (!form.type) return 'Please select an assessment type.';
     if (!form.max_attempts || parseInt(form.max_attempts) < 1) return 'Max attempts must be at least 1.';
@@ -109,7 +105,7 @@ export default function InstructorCreateAssessmentPage() {
 
     setSaving(true); setError('');
     try {
-      const data = { ...form };
+      const data = { ...form, lesson_id: Number(form.lesson_id) };
       // Paper-based now describes the source: students take the imported quiz online.
       if (data.type === 'paper_based') data.type = 'quiz';
       if (data.type === 'individual_activity') {
@@ -150,6 +146,7 @@ export default function InstructorCreateAssessmentPage() {
         return;
       }
 
+      setQuizDraftLessonId(String(created.lesson_id));
       setStep(form.type === 'paper_based' && !pdfImport ? 'import_pdf' : 'questions');
     } catch (err) {
       setError(err.response?.data?.message || (isIndividualActivity ? 'Could not save the activity file. The activity remains a draft; retry to finish.' : 'Failed to save assessment.'));
@@ -278,7 +275,7 @@ export default function InstructorCreateAssessmentPage() {
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
       if (!q.question_text.trim()) { setQError(`Question ${i + 1} is missing the question text.`); setQSaving(false); return; }
-      if (!q.points || parseFloat(q.points) <= 0) { setQError(`Question ${i + 1} needs a valid points value.`); setQSaving(false); return; }
+      if (!q.points || !Number.isInteger(Number(q.points)) || Number(q.points) <= 0) { setQError(`Question ${i + 1} needs a positive whole-number points value.`); setQSaving(false); return; }
       if (q.type === 'multiple_choice') {
         const filled = q.options.filter(o => o.trim() !== '');
         if (filled.length < 2) { setQError(`Question ${i + 1}: Multiple choice needs at least 2 options.`); setQSaving(false); return; }
@@ -300,7 +297,7 @@ export default function InstructorCreateAssessmentPage() {
 
     try {
       const cleaned = questions.map(q => {
-        const out = { ...q, points: parseFloat(q.points) };
+        const out = { ...q, points: parseInt(q.points, 10) };
         if (q.type === 'essay' && q.rubric) {
           const error = rubricError(q.rubric, q.points); if (error) throw new Error(error);
           out.rubric = { ...q.rubric, total_points: Number(q.points) };
@@ -453,6 +450,24 @@ export default function InstructorCreateAssessmentPage() {
         <div style={{ background: 'white', borderRadius: 16, border: '1px solid #e2e8f0', padding: 32 }}>
           {error && <div style={{ background: '#FEF2F2', color: '#DC2626', padding: '10px 14px', borderRadius: 8, marginBottom: 16, fontSize: '0.875rem' }}>{error}</div>}
           <form onSubmit={handleCreateAssessment} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div>
+              <label style={S.label}>Lesson *</label>
+              <select
+                style={!form.lesson_id && error ? S.inputError : { ...S.input, background: 'white' }}
+                value={form.lesson_id}
+                required
+                disabled={lessons.length === 0}
+                onChange={event => {
+                  setForm({ ...form, lesson_id: event.target.value });
+                  setQuizDraftLessonId(event.target.value);
+                }}
+              >
+                <option value="">Choose a lesson first…</option>
+                {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>Lesson {lesson.order + 1}: {lesson.title}</option>)}
+              </select>
+              {lessonLoadError && <span role="alert" style={{ display: 'block', fontSize: '0.75rem', color: '#b91c1c', marginTop: 5 }}>{lessonLoadError}</span>}
+              {!lessonLoadError && lessons.length === 0 && <span style={{ display: 'block', fontSize: '0.75rem', color: '#b45309', marginTop: 5 }}>Create a lesson before creating an assessment.</span>}
+            </div>
             <div>
               <label style={S.label}>Assessment Title *</label>
               <input
@@ -626,9 +641,9 @@ export default function InstructorCreateAssessmentPage() {
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 12, padding: 16, border: '1px solid #cbd5e1', borderRadius: 10, background: '#fff' }}>
                 <div><strong style={{ fontSize: 13 }}>Draft from lesson</strong><p style={{ margin: '4px 0 0', fontSize: 12, color: '#64748b' }}>AI uses readable lesson files. Review the questions and answers before saving.</p></div>
                 <label style={{ fontSize: 12, color: '#334155' }}>Lesson to use
-                  <select style={{ ...S.input, marginTop: 5, background: 'white' }} value={quizDraftLessonId} disabled={lessons.length === 0} onChange={e => handleLessonSourceChange(e.target.value)}>
+                  <select style={{ ...S.input, marginTop: 5, background: '#f8fafc' }} value={quizDraftLessonId} disabled>
                     <option value="">Choose a lesson…</option>
-                    {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
+                    {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>Lesson {lesson.order + 1}: {lesson.title}</option>)}
                   </select>
                 </label>
                 <label style={{ fontSize: 12, color: '#334155' }}>Questions
@@ -638,7 +653,7 @@ export default function InstructorCreateAssessmentPage() {
                 {quizDraftRetrySeconds > 0 && <span style={{ fontSize: 12, color: '#475569' }}>{quizDraftRetryEstimated ? 'Suggested retry in' : 'AI provider says retry in'} {formatRetryTime(quizDraftRetrySeconds)}{quizDraftRetryEstimated ? ' (estimate; the service may need longer).' : '.'}</span>}
                 {lessonLoadError && <span role="alert" style={{ fontSize: 12, color: '#b91c1c' }}>{lessonLoadError} Refresh the page and try again.</span>}
                 {!lessonLoadError && lessons.length === 0 && <span style={{ fontSize: 12, color: '#b45309' }}>There are no lessons in this course yet. Add a lesson first.</span>}
-                {!quizDraftLessonId && lessons.length > 0 && <span style={{ fontSize: 12, color: '#b45309' }}>Choose a lesson above to enable AI question drafting.</span>}
+                {!quizDraftLessonId && lessons.length > 0 && <span style={{ fontSize: 12, color: '#b45309' }}>The assessment needs a lesson before AI drafting can be used.</span>}
                 {quizDraftError && <p role="alert" style={{ color: '#b91c1c', margin: 0, fontSize: 12 }}>{quizDraftError}</p>}
               </div>
             </div>
@@ -681,7 +696,7 @@ export default function InstructorCreateAssessmentPage() {
                     <span style={{ fontWeight: 700, color: '#0d9488', fontSize: '0.85rem', minWidth: 24 }}>Q{i + 1}</span>
                     <span style={{ flex: '1 1 180px', fontSize: '0.875rem', color: '#0f172a' }}>{q.question_text}</span>
                     <span style={{ fontSize: '0.75rem', color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 99 }}>{typeLabel[q.type]}</span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0d9488' }}>{q.points} pts</span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0d9488' }}>{Math.round(Number(q.points))} pts</span>
                     <button type="button" onClick={() => deleteSavedQuestion(q)} disabled={deletingQuestionId !== null || qSaving} aria-label={`Delete saved question ${i + 1}`} style={{ background: 'none', border: 'none', cursor: deletingQuestionId !== null || qSaving ? 'wait' : 'pointer', color: '#dc2626', fontSize: '0.8rem', fontWeight: 600, padding: '4px 0', opacity: (deletingQuestionId !== null && deletingQuestionId !== q.id) || qSaving ? 0.5 : 1 }}>{deletingQuestionId === q.id ? 'Deleting…' : 'Delete'}</button>
                   </div>
                 ))}

@@ -12,7 +12,7 @@ export default function StudentCoursePage() {
   const [announcements, setAnnouncements] = useState([]);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const tab = ['lessons', 'assessments', 'announcements'].includes(requestedTab) ? requestedTab : 'lessons';
+  const tab = ['syllabus', 'lessons', 'assessments', 'announcements'].includes(requestedTab) ? requestedTab : 'syllabus';
   const setTab = value => setSearchParams(previous => {
     const next = new URLSearchParams(previous);
     next.set('tab', value);
@@ -81,7 +81,7 @@ export default function StudentCoursePage() {
 
       {/* Tabs */}
       <div className="std-course-tab-bar">
-        {['lessons', 'assessments', 'announcements'].map((t) => (
+        {['syllabus', 'lessons', 'assessments', 'announcements'].map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -91,6 +91,16 @@ export default function StudentCoursePage() {
           </button>
         ))}
       </div>
+
+      {tab === 'syllabus' && (
+        <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+          <div><h3 className="font-bold text-slate-800">Course Syllabus</h3><p className="text-xs text-slate-500 mt-1">Course information provided by your instructor.</p></div>
+          <SyllabusSection title="Course description" text={course.description} />
+          <SyllabusSection title="Syllabus details" text={course.syllabus_details} />
+          <SyllabusSection title="Instructor consultation time" text={course.consultation_hours} />
+          <SyllabusSection title="Instructor" text={course.instructor ? `${course.instructor.first_name} ${course.instructor.last_name} · ${course.instructor.email}` : ''} />
+        </div>
+      )}
 
       {/* Lessons tab */}
       {tab === 'lessons' && (
@@ -165,11 +175,14 @@ export default function StudentCoursePage() {
                   <div>
                     <h4 className="font-semibold text-slate-800">{assessment.title}</h4>
                     <div className="flex items-center gap-3 mt-1.5">
+                      <span className="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">
+                        {assessment.lesson ? `Lesson ${assessment.lesson.order + 1}: ${assessment.lesson.title}` : 'Lesson not assigned'}
+                      </span>
                       <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full capitalize">
                         {assessment.type.replace('_', ' ')}
                       </span>
                       <span className="text-xs text-slate-400">
-                        {assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment' : `${assessment.questions_count} questions · ${assessment.total_points} pts`}
+                        {assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment' : `${assessment.questions_count} questions · ${Math.round(Number(assessment.total_points))} pts`}
                       </span>
                       {assessment.time_limit_minutes && (
                         <span className="text-xs text-slate-400">
@@ -183,7 +196,7 @@ export default function StudentCoursePage() {
                     <span className={`text-sm font-bold ${
                       assessment.my_best_score >= 75 ? 'text-emerald-600' : 'text-red-500'
                     }`}>
-                      {assessment.my_best_score}%
+                      {Math.round(Number(assessment.my_best_score))}%
                     </span>
                   ) : assessment.my_attempts > 0 ? (
                     <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">
@@ -226,4 +239,8 @@ export default function StudentCoursePage() {
       )}
     </div>
   );
+}
+
+function SyllabusSection({ title, text }) {
+  return <section><h4 className="text-sm font-semibold text-slate-700">{title}</h4><p className={`text-sm mt-1 whitespace-pre-wrap leading-relaxed ${text ? 'text-slate-600' : 'text-slate-400'}`}>{text || 'Not added yet.'}</p></section>;
 }

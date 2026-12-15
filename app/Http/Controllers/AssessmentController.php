@@ -36,7 +36,7 @@ class AssessmentController extends Controller
             return response()->json(['message' => 'You do not have access to this course.'], 403);
         }
 
-        $query = $course->assessments()->withCount('questions');
+        $query = $course->assessments()->with('lesson:id,title,order')->withCount('questions');
 
         // Students only see published assessments
         if ($user->isStudent()) {
@@ -155,7 +155,7 @@ class AssessmentController extends Controller
             'description'        => ['nullable', 'string'],
             'type'               => ['required', 'in:quiz,long_exam,individual_activity,paper_based'],
             'topic'              => ['nullable', 'string', 'max:255'],
-            'lesson_id'          => ['nullable', \Illuminate\Validation\Rule::exists('lessons', 'id')->where('course_id', $course->id)],
+            'lesson_id'          => ['required', \Illuminate\Validation\Rule::exists('lessons', 'id')->where('course_id', $course->id)],
             'time_limit_minutes' => ['nullable', 'integer', 'min:1'],
             'max_attempts'       => ['required', 'integer', 'min:1'],
             'available_from'     => ['nullable', 'date'],
@@ -235,7 +235,7 @@ class AssessmentController extends Controller
             return response()->json(['message' => 'This assessment is not available yet.'], 403);
         }
 
-        $assessment->load('questions.matchingPairs');
+        $assessment->load(['lesson:id,title,order', 'questions.matchingPairs']);
 
         if (!$user->isStudent()) {
             $assessment->load('questions.rubric.criteria.levels');
@@ -280,7 +280,7 @@ class AssessmentController extends Controller
             'description'        => ['nullable', 'string'],
             'type'               => ['sometimes', 'in:quiz,long_exam,individual_activity,paper_based'],
             'topic'              => ['nullable', 'string', 'max:255'],
-            'lesson_id'          => ['nullable', \Illuminate\Validation\Rule::exists('lessons', 'id')->where('course_id', $course->id)],
+            'lesson_id'          => ['sometimes', 'required', \Illuminate\Validation\Rule::exists('lessons', 'id')->where('course_id', $course->id)],
             'time_limit_minutes' => ['nullable', 'integer', 'min:1'],
             'max_attempts'       => ['sometimes', 'integer', 'min:1'],
             'available_from'     => ['nullable', 'date'],
@@ -395,7 +395,7 @@ class AssessmentController extends Controller
             'options'        => ['nullable', 'array'],
             'options.*'      => ['string'],
             'correct_answer' => ['nullable', 'string'],
-            'points'         => ['nullable', 'numeric', 'min:0.01'],
+            'points'         => ['nullable', 'integer', 'min:1'],
             'order'          => ['nullable', 'integer', 'min:0'],
             'matching_pairs'                 => ['nullable', 'array', 'min:2'],
             'matching_pairs.*.left_item'     => ['required_with:matching_pairs', 'string'],
@@ -489,7 +489,7 @@ class AssessmentController extends Controller
             'questions.*.type'           => ['required', 'in:multiple_choice,true_false,short_answer,essay,matching,enumeration'],
             'questions.*.options'        => ['nullable', 'array'],
             'questions.*.correct_answer' => ['nullable', 'string'],
-            'questions.*.points'         => ['nullable', 'numeric', 'min:0.01'],
+            'questions.*.points'         => ['nullable', 'integer', 'min:1'],
             'questions.*.matching_pairs'                 => ['nullable', 'array', 'min:2'],
             'questions.*.matching_pairs.*.left_item'     => ['nullable', 'string'],
             'questions.*.matching_pairs.*.right_item'    => ['nullable', 'string'],
@@ -573,7 +573,7 @@ class AssessmentController extends Controller
             'type'           => ['sometimes', 'in:multiple_choice,true_false,short_answer,essay,matching,enumeration'],
             'options'        => ['nullable', 'array'],
             'correct_answer' => ['nullable', 'string'],
-            'points'         => ['sometimes', 'numeric', 'min:0.01'],
+            'points'         => ['sometimes', 'integer', 'min:1'],
             'order'          => ['sometimes', 'integer', 'min:0'],
             'matching_pairs'                 => ['nullable', 'array', 'min:2'],
             'matching_pairs.*.left_item'     => ['required_with:matching_pairs', 'string'],
@@ -759,7 +759,7 @@ class AssessmentController extends Controller
         if ($assessment->course_id !== $course->id) abort(404);
         $data = $request->validate([
             'question_text' => ['required', 'string', 'max:10000'],
-            'points' => ['required', 'numeric', 'min:0.01', 'max:999.99'],
+            'points' => ['required', 'integer', 'min:1', 'max:999'],
             'reference_text' => ['nullable', 'string', 'max:24000'],
             'reference_lesson_id' => ['nullable', 'integer'],
             'instructions' => ['nullable', 'string', 'max:4000'],

@@ -517,7 +517,7 @@ class SubmissionController extends Controller
         abort_unless($this->canManageCourse($request->user(), $course), 403);
         abort_unless(in_array($submission->status, ['submitted', 'graded'], true) && $submission->file_path, 422);
         $validated = $request->validate([
-            'score' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'score' => ['required', 'integer', 'min:0', 'max:100'],
             'feedback' => ['nullable', 'string', 'max:10000'],
         ]);
         $submission->update([
@@ -666,9 +666,9 @@ class SubmissionController extends Controller
         $validated = $request->validate([
             'grades'                   => ['required', 'array', 'min:1'],
             'grades.*.question_id'     => ['required', 'exists:questions,id', 'distinct'],
-            'grades.*.points_earned'   => ['required', 'numeric', 'min:0', 'decimal:0,2'],
+            'grades.*.points_earned'   => ['required', 'integer', 'min:0'],
             'grades.*.criterion_scores' => ['nullable', 'array'],
-            'grades.*.criterion_scores.*' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
+            'grades.*.criterion_scores.*' => ['required', 'integer', 'min:0'],
             'grades.*.ai_feedback'     => ['nullable', 'string'],
         ]);
 

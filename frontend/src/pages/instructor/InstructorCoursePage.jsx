@@ -134,7 +134,7 @@ export default function InstructorCoursePage() {
   const [assessments, setAssessments] = useState([]);
   const [students, setStudents] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
-  const [tab, setTab] = useState('lessons');
+  const [tab, setTab] = useState('syllabus');
   const [loading, setLoading] = useState(true);
 
   const [showAssessmentForm, setShowAssessmentForm] = useState(false);
@@ -187,7 +187,7 @@ export default function InstructorCoursePage() {
 
   if (!course) return <p style={{ color: 'var(--instr-muted)', fontFamily: 'Inter, sans-serif' }}>Course not found.</p>;
 
-  const tabs = ['lessons', 'assessments', 'announcements', 'students', 'calendar', 'learning_gain'];
+  const tabs = ['syllabus', 'lessons', 'assessments', 'announcements', 'students', 'calendar', 'learning_gain'];
 
   const deleteAnnouncement = async (id) => {
     if (!confirm('Delete this announcement?')) return;
@@ -333,6 +333,10 @@ export default function InstructorCoursePage() {
       </div>
 
       {/* ── Lessons ── */}
+      {tab === 'syllabus' && (
+        <SyllabusEditor course={course} onSaved={updated => setCourse(updated)} />
+      )}
+
       {tab === 'lessons' && (
         <div style={{ display:'flex', flexDirection:'column', gap:'14px' }}>
           <div style={{ display:'flex', justifyContent:'flex-end' }}>
@@ -412,8 +416,9 @@ export default function InstructorCoursePage() {
                   </div>
                 </div>
                 <div className="instr-item-meta-row">
+                  <span className="instr-tag-pill instr-tag-pill--published">{a.lesson ? `Lesson ${a.lesson.order + 1}: ${a.lesson.title}` : 'Lesson not assigned'}</span>
                   <span className="instr-tag-pill">{a.type.replace(/_/g, ' ')}</span>
-                  <span style={{ fontSize:'13.5px', color:'var(--instr-ink-soft)' }}>{a.questions_count || 0} questions · {a.total_points} pts</span>
+                  <span style={{ fontSize:'13.5px', color:'var(--instr-ink-soft)' }}>{a.questions_count || 0} questions · {Math.round(Number(a.total_points || 0))} pts</span>
                   <span className={`instr-tag-pill ${a.is_published ? 'instr-tag-pill--published' : ''}`}>{a.is_published ? 'Published' : 'Draft'}</span>
                 </div>
                 <AssessmentSchedule assessment={a} />
@@ -519,6 +524,72 @@ export default function InstructorCoursePage() {
 // INLINE FORM COMPONENTS
 // ================================================================
 
+function SyllabusEditor({ course, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({
+    name: course.name || '',
+    code: course.code || '',
+    description: course.description || '',
+    syllabus_details: course.syllabus_details || '',
+    consultation_hours: course.consultation_hours || '',
+  });
+
+  const save = async event => {
+    event.preventDefault();
+    setSaving(true); setError(''); setMessage('');
+    try {
+      const response = await api.put(`/courses/${course.id}`, form);
+      onSaved(response.data.course);
+      setEditing(false);
+      setMessage('Syllabus saved. Students can now see the updated information.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not save the syllabus.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!editing) return (
+    <div className="instr-panel" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+        <div><h3 style={{ margin: 0, color: 'var(--instr-ink)', fontWeight: 800 }}>Course Syllabus</h3><p style={{ margin: '5px 0 0', color: 'var(--instr-muted)', fontSize: 13 }}>The course overview students see before opening lessons.</p></div>
+        <button type="button" onClick={() => setEditing(true)} className="instr-pill-btn">Edit Syllabus</button>
+      </div>
+      {message && <p role="status" style={{ margin: 0, color: 'var(--instr-green-600)', fontSize: 13 }}>{message}</p>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        <SyllabusBlock title="Course name" text={course.name} />
+        <SyllabusBlock title="Course code" text={course.code} />
+      </div>
+      <SyllabusBlock title="Course description" text={course.description} />
+      <SyllabusBlock title="Syllabus details" text={course.syllabus_details} />
+      <SyllabusBlock title="Instructor consultation time" text={course.consultation_hours} />
+      <SyllabusBlock title="Instructor" text={course.instructor ? `${course.instructor.first_name} ${course.instructor.last_name} · ${course.instructor.email}` : ''} />
+    </div>
+  );
+
+  return (
+    <FormCard title="Edit Course Syllabus" error={error}>
+      <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+          <label className="instr-form-label">Course name *<input className={FI} required maxLength={255} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="instr-form-label">Course code *<input className={FI} required maxLength={50} value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} /></label>
+        </div>
+        <label className="instr-form-label">Course description<textarea className={FI} rows={3} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+        <label className="instr-form-label">Syllabus details<textarea className={FI} rows={8} maxLength={20000} placeholder="Add the course overview, learning outcomes, topics, requirements, grading policy, and class expectations." value={form.syllabus_details} onChange={e => setForm({ ...form, syllabus_details: e.target.value })} /></label>
+        <label className="instr-form-label">Available consultation time<textarea className={FI} rows={3} maxLength={5000} placeholder="Example: Tuesday and Thursday, 2:00–4:00 PM, Faculty Room 3 or by appointment." value={form.consultation_hours} onChange={e => setForm({ ...form, consultation_hours: e.target.value })} /></label>
+        <BtnRow><button type="submit" disabled={saving} className="instr-pill-btn">{saving ? 'Saving…' : 'Save Syllabus'}</button><button type="button" onClick={() => setEditing(false)} className="instr-outline-btn">Cancel</button></BtnRow>
+      </form>
+    </FormCard>
+  );
+}
+
+function SyllabusBlock({ title, text }) {
+  return <section><h4 style={{ margin: '0 0 6px', color: 'var(--instr-ink-soft)', fontSize: 13, fontWeight: 700 }}>{title}</h4><p style={{ margin: 0, color: text ? 'var(--instr-ink)' : 'var(--instr-muted)', whiteSpace: 'pre-wrap', lineHeight: 1.65, fontSize: 14 }}>{text || 'Not added yet.'}</p></section>;
+}
+
 function LessonForm({ courseId, onClose, onSuccess }) {
   const [form, setForm] = useState({ title: '', description: '', topic: '', is_published: true });
   const [saving, setSaving] = useState(false);
@@ -601,6 +672,10 @@ function AssessmentForm({ courseId, lessons, onClose, onSuccess, editAssessment 
       setError('Assessment title is required.');
       return;
     }
+    if (!form.lesson_id) {
+      setError('Choose the lesson for this assessment.');
+      return;
+    }
     if (!form.type) {
       setError('Assessment type is required.');
       return;
@@ -623,11 +698,11 @@ function AssessmentForm({ courseId, lessons, onClose, onSuccess, editAssessment 
     try {
       const data = { ...form };
       data.time_limit_minutes = data.time_limit_minutes || null;
-      data.lesson_id = data.lesson_id || null;
+      data.lesson_id = Number(data.lesson_id);
       data.available_from = toApiDate(data.available_from);
       data.due_date = toApiDate(data.due_date, true);
       if (isActivity) {
-        data.lesson_id = null; data.topic = null; data.time_limit_minutes = null;
+        data.topic = null; data.time_limit_minutes = null;
         data.max_attempts = 1; data.score_visibility = 'immediate';
         if (!editAssessment?.file_path) data.is_published = false;
       }
@@ -669,12 +744,12 @@ function AssessmentForm({ courseId, lessons, onClose, onSuccess, editAssessment 
         <label className="instr-form-label">Instructions / description
           <textarea value={form.description} rows={3} onChange={e => setForm({...form, description:e.target.value})} className={FI} />
         </label>
-        {!isActivity && <label className="instr-form-label">Linked lesson
-          <select value={form.lesson_id} onChange={e => setForm({...form, lesson_id:e.target.value})} className={FI}>
-            <option value="">No linked lesson</option>
-            {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
+        <label className="instr-form-label">Lesson *
+          <select value={form.lesson_id} required onChange={e => setForm({...form, lesson_id:e.target.value})} className={FI}>
+            <option value="">Choose a lesson</option>
+            {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>Lesson {lesson.order + 1}: {lesson.title}</option>)}
           </select>
-        </label>}
+        </label>
         <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))', gap:12}}>
           <label className="instr-form-label">Available from (your local time)
             <input type="datetime-local" value={form.available_from} onChange={e => setForm({...form, available_from:e.target.value})} className={FI} />

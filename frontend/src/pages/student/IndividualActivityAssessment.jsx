@@ -76,7 +76,7 @@ export default function IndividualActivityAssessment({ courseId, assessment, sub
     {result ? <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
       <h3 className="font-semibold text-slate-800">{result.status === 'graded' ? 'Activity graded' : 'Submitted for instructor review'}</h3>
       <p className="text-sm text-slate-600">{result.original_filename || 'Your completed file'} was submitted successfully.</p>
-      {scoreVisible && <p className="text-sm font-semibold text-slate-800">Score: {result.percentage}%</p>}
+      {scoreVisible && <p className="text-sm font-semibold text-slate-800">Score: {Math.round(Number(result.percentage))}%</p>}
       {scoreVisible && result.ai_feedback && <p className="whitespace-pre-wrap text-sm text-slate-600">Feedback: {result.ai_feedback}</p>}
       <button type="button" onClick={() => { setDownloadError(''); downloadActivitySubmission(courseId, assessment.id, result).catch(() => setDownloadError('Could not download your submitted file.')); }} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Download your submission</button>
       <div><button type="button" onClick={startOrResume} className="text-sm font-medium text-indigo-700">Start another attempt if your instructor has unlocked one</button></div>

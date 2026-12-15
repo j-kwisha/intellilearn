@@ -13,6 +13,8 @@ class Course extends Model
         'name',
         'code',
         'description',
+        'syllabus_details',
+        'consultation_hours',
         'instructor_id',
         'semester',
         'year_level',

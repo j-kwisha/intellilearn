@@ -134,15 +134,15 @@ class CourseController extends Controller
      * PUT /api/courses/{id}
      * Body: { name, code, description, instructor_id, semester, year_level, section, status }
      *
-     * Only admins can update courses.
+     * Admins can update any course. Instructors can update courses they own.
      */
     public function update(Request $request, Course $course): JsonResponse
     {
         $user = $request->user();
 
-        if (! $user->isAdmin()) {
+        if (! $user->isAdmin() && ! ($user->isInstructor() && $course->instructor_id === $user->id)) {
             return response()->json([
-                'message' => 'Only administrators can update courses.',
+                'message' => 'You do not have permission to update this course.',
             ], 403);
         }
 
@@ -150,7 +150,9 @@ class CourseController extends Controller
             'name'          => ['sometimes', 'string', 'max:255'],
             'code'          => ['sometimes', 'string', 'max:50', 'unique:courses,code,' . $course->id],
             'description'   => ['nullable', 'string'],
-            'instructor_id' => ['sometimes', Rule::exists('users', 'id')->where('role', 'instructor')],
+            'syllabus_details' => ['nullable', 'string', 'max:20000'],
+            'consultation_hours' => ['nullable', 'string', 'max:5000'],
+            'instructor_id' => [$user->isAdmin() ? 'sometimes' : 'prohibited', Rule::exists('users', 'id')->where('role', 'instructor')],
             'semester'      => ['sometimes', 'string', 'max:100'],
             'year_level'    => ['nullable', 'string', 'max:40'],
             'section'       => ['nullable', 'string', 'max:50'],

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\Lesson;
 use App\Models\User;
 use Illuminate\Foundation\Testing\{RefreshDatabase, RefreshDatabaseState};
 use Illuminate\Http\UploadedFile;
@@ -44,11 +45,14 @@ class IndividualActivityFileTest extends TestCase
         ]);
         $course->enrollments()->create(['user_id' => $student->id, 'status' => 'active']);
         $course->enrollments()->create(['user_id' => $otherStudent->id, 'status' => 'active']);
+        $lesson = Lesson::create([
+            'course_id' => $course->id, 'title' => 'Report Writing', 'order' => 1,
+        ]);
 
         $base = "/api/courses/{$course->id}/assessments";
         $created = $this->actingAs($instructor)->postJson($base, [
             'title' => 'Write a report', 'type' => 'individual_activity',
-            'max_attempts' => 1, 'defer_publication' => true,
+            'lesson_id' => $lesson->id, 'max_attempts' => 1, 'defer_publication' => true,
         ])->assertCreated()->json('assessment');
         $url = "$base/{$created['id']}";
 
@@ -98,10 +102,13 @@ class IndividualActivityFileTest extends TestCase
             'instructor_id' => $instructor->id,
         ]);
         $course->enrollments()->create(['user_id' => $student->id, 'status' => 'active']);
+        $lesson = Lesson::create([
+            'course_id' => $course->id, 'title' => 'Earlier Activity Lesson', 'order' => 1,
+        ]);
         $base = "/api/courses/{$course->id}/assessments";
         $assessment = $this->actingAs($instructor)->postJson($base, [
             'title' => 'Earlier question activity', 'type' => 'individual_activity',
-            'max_attempts' => 1,
+            'lesson_id' => $lesson->id, 'max_attempts' => 1,
         ])->assertCreated()->json('assessment');
         $url = "$base/{$assessment['id']}";
         $question = $this->postJson("$url/questions", [

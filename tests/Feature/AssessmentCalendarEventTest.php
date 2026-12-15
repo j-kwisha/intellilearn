@@ -44,8 +44,10 @@ class AssessmentCalendarEventTest extends TestCase
 
         $student = User::factory()->create(['role' => 'student']);
         $course->enrollments()->create(['user_id' => $student->id, 'status' => 'active']);
+        $lesson = $course->lessons()->create(['title' => 'Reflection lesson', 'order' => 0, 'is_published' => true]);
 
         $created = $this->actingAs($instructor)->postJson("/api/courses/{$course->id}/assessments", [
+            'lesson_id' => $lesson->id,
             'title' => 'Individual reflection',
             'type' => 'individual_activity',
             'max_attempts' => 1,
