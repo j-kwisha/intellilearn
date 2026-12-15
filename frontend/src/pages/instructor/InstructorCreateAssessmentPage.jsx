@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import { assessmentPublication, toApiDate } from '../../services/assessmentDates';
 import EssayQuestionFields from '../../components/EssayQuestionFields';
@@ -14,6 +14,7 @@ const formatRetryTime = (seconds) => seconds >= 3600
 export default function InstructorCreateAssessmentPage() {
   const { courseId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [step, setStep] = useState('form'); // 'form' | 'questions' | 'import_pdf'
   const [assessmentId, setAssessmentId] = useState(null);
@@ -21,7 +22,7 @@ export default function InstructorCreateAssessmentPage() {
 
   // Assessment form — total_points removed (auto-calculated from questions)
   const [form, setForm] = useState({
-    title: '', description: '', type: 'quiz', topic: '', lesson_id: '',
+    title: '', description: '', type: 'quiz', topic: '', lesson_id: searchParams.get('lesson_id') || '',
     time_limit_minutes: '', max_attempts: 1, is_published: false,
     available_from: '', due_date: '', score_visibility: 'immediate', assessment_stage: 'regular',
     passing_score: '', allow_late_submissions: false, shuffle_questions: false, shuffle_choices: false,

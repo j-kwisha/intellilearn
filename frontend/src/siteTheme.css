@@ -73,6 +73,7 @@ body[data-site-theme="dark"] :is(.adm-courses-panel, .adm-search-panel, .adm-for
 body[data-site-theme="dark"] .instr-app :is(.instr-panel, .instr-form-card, .instr-item-card, .instr-students-panel, .instr-joincode-panel, .instr-tab-bar) {
   background: var(--instr-panel); border-color: var(--instr-line);
 }
+body[data-site-theme="dark"] .instr-lesson-assessment-icon { background: #4b3922; color: #ffdf9a; }
 body[data-site-theme="dark"] .instr-main [style*="background: white"],
 body[data-site-theme="dark"] .instr-main [style*="background: rgb(255, 255, 255)"],
 body[data-site-theme="dark"] .instr-main [style*="background: #f8fafc"],

@@ -4,6 +4,39 @@ import api from '../../services/api';
 import AssessmentSchedule from '../../components/AssessmentSchedule';
 import PushPinIcon from '@mui/icons-material/PushPin';
 
+function LessonAssessmentLink({ assessment, courseId }) {
+  return (
+    <Link
+      to={`/student/courses/${courseId}/assessments/${assessment.id}`}
+      className="student-lesson-assessment"
+    >
+      <span className="student-lesson-assessment-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </span>
+      <span className="student-lesson-assessment-main">
+        <strong>{assessment.title}</strong>
+        <span className="student-lesson-assessment-meta">
+          <span className="student-lesson-assessment-type">{assessment.type.replace(/_/g, ' ')}</span>
+          <span>{assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment' : `${assessment.questions_count || 0} questions · ${Math.round(Number(assessment.total_points || 0))} pts`}</span>
+          {assessment.time_limit_minutes && <span>⏱ {assessment.time_limit_minutes} min</span>}
+        </span>
+        <AssessmentSchedule assessment={assessment} />
+      </span>
+      {assessment.my_best_score !== null && assessment.my_best_score !== undefined ? (
+        <span className={`student-lesson-assessment-score ${assessment.my_best_score >= 75 ? 'student-lesson-assessment-score--pass' : 'student-lesson-assessment-score--fail'}`}>
+          {Math.round(Number(assessment.my_best_score))}%
+        </span>
+      ) : assessment.my_attempts > 0 ? (
+        <span className="student-lesson-assessment-pending">
+          {assessment.my_grading_status === 'grading_error' ? 'Grading Error' : 'Pending Grade'}
+        </span>
+      ) : (
+        <span className="student-lesson-assessment-open">Open →</span>
+      )}
+    </Link>
+  );
+}
+
 export default function StudentCoursePage() {
   const { courseId } = useParams();
   const [course, setCourse] = useState(null);
@@ -12,7 +45,9 @@ export default function StudentCoursePage() {
   const [announcements, setAnnouncements] = useState([]);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const tab = ['syllabus', 'lessons', 'assessments', 'announcements'].includes(requestedTab) ? requestedTab : 'syllabus';
+  const tab = ['syllabus', 'lessons', 'announcements'].includes(requestedTab)
+    ? requestedTab
+    : (requestedTab === 'assessments' ? 'lessons' : 'syllabus');
   const setTab = value => setSearchParams(previous => {
     const next = new URLSearchParams(previous);
     next.set('tab', value);
@@ -69,6 +104,10 @@ export default function StudentCoursePage() {
 
   const statusClass = (status) => `lesson-progress-badge lesson-progress-badge--${(status || 'pending').replace('_', '-')}`;
   const statusLabel = (status) => (status || 'pending').replace('_', ' ');
+  const assessmentsForLesson = (lessonId) => assessments.filter((assessment) => (
+    Number(assessment.lesson_id || assessment.lesson?.id) === Number(lessonId)
+  ));
+  const unassignedAssessments = assessments.filter((assessment) => !assessment.lesson_id && !assessment.lesson?.id);
 
   return (
     <div className="space-y-6">
@@ -81,7 +120,7 @@ export default function StudentCoursePage() {
 
       {/* Tabs */}
       <div className="std-course-tab-bar">
-        {['syllabus', 'lessons', 'assessments', 'announcements'].map((t) => (
+        {['syllabus', 'lessons', 'announcements'].map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -150,65 +189,34 @@ export default function StudentCoursePage() {
                     )}
                   </div>
                 </div>
+                <div className="student-lesson-assessments">
+                  <div className="student-lesson-section-heading">
+                    <span>Assessments</span>
+                    <span>{assessmentsForLesson(lesson.id).length}</span>
+                  </div>
+                  {assessmentsForLesson(lesson.id).length === 0 ? (
+                    <p className="student-lesson-empty">No assessment has been added to this lesson.</p>
+                  ) : assessmentsForLesson(lesson.id).map((assessment) => (
+                    <LessonAssessmentLink key={assessment.id} assessment={assessment} courseId={courseId} />
+                  ))}
+                </div>
               </div>
             ))
+          )}
+          {unassignedAssessments.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 p-5">
+              <div className="student-lesson-section-heading">
+                <span>Other assessments</span>
+                <span>{unassignedAssessments.length}</span>
+              </div>
+              {unassignedAssessments.map((assessment) => (
+                <LessonAssessmentLink key={assessment.id} assessment={assessment} courseId={courseId} />
+              ))}
+            </div>
           )}
         </div>
       )}
 
-      {/* Assessments tab */}
-      {tab === 'assessments' && (
-        <div className="space-y-3">
-          {assessments.length === 0 ? (
-            <p className="text-slate-500 bg-white rounded-xl border border-slate-200 p-6 text-center">
-              No assessments available yet.
-            </p>
-          ) : (
-            assessments.map((assessment) => (
-              <Link
-                key={assessment.id}
-                to={`/student/courses/${courseId}/assessments/${assessment.id}`}
-                className="block bg-white rounded-xl border border-slate-200 p-5 hover:border-indigo-300 
-                  hover:shadow-sm transition-all duration-150"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-semibold text-slate-800">{assessment.title}</h4>
-                    <div className="flex items-center gap-3 mt-1.5">
-                      <span className="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">
-                        {assessment.lesson ? `Lesson ${assessment.lesson.order + 1}: ${assessment.lesson.title}` : 'Lesson not assigned'}
-                      </span>
-                      <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full capitalize">
-                        {assessment.type.replace('_', ' ')}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        {assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment' : `${assessment.questions_count} questions · ${Math.round(Number(assessment.total_points))} pts`}
-                      </span>
-                      {assessment.time_limit_minutes && (
-                        <span className="text-xs text-slate-400">
-                          ⏱ {assessment.time_limit_minutes} min
-                        </span>
-                      )}
-                    </div>
-                    <AssessmentSchedule assessment={assessment} />
-                  </div>
-                  {assessment.my_best_score !== null && assessment.my_best_score !== undefined ? (
-                    <span className={`text-sm font-bold ${
-                      assessment.my_best_score >= 75 ? 'text-emerald-600' : 'text-red-500'
-                    }`}>
-                      {Math.round(Number(assessment.my_best_score))}%
-                    </span>
-                  ) : assessment.my_attempts > 0 ? (
-                    <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">
-                      {assessment.my_grading_status === 'grading_error' ? 'Grading Error' : '⏳ Pending Grade'}
-                    </span>
-                  ) : null}
-                </div>
-              </Link>
-            ))
-          )}
-        </div>
-      )}
       {/* Announcements tab */}
       {tab === 'announcements' && (
         <div className="space-y-3">

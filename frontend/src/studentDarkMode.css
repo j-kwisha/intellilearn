@@ -292,6 +292,16 @@ body[data-student-theme="dark"] .lesson-progress-error { background: #412333; co
 body[data-student-theme="dark"] .lesson-complete-panel { background: #19243a; border-color: #445371; }
 body[data-student-theme="dark"] .lesson-complete-panel h3 { color: #f0f3fc; }
 body[data-student-theme="dark"] .lesson-complete-panel p { color: #b9c6de; }
+body[data-student-theme="dark"] .student-lesson-assessment,
+body[data-student-theme="dark"] .student-lesson-empty { background: #111b30; border-color: #445371; }
+body[data-student-theme="dark"] .student-lesson-assessment:hover { border-color: #7a69bd; }
+body[data-student-theme="dark"] .student-lesson-assessment-icon { background: #4b3922; color: #ffdf9a; }
+body[data-student-theme="dark"] .student-lesson-section-heading,
+body[data-student-theme="dark"] .student-lesson-assessment-main strong { color: #f0f3fc; }
+body[data-student-theme="dark"] .student-lesson-section-heading span:last-child,
+body[data-student-theme="dark"] .student-lesson-assessment-type { background: #302652; color: #d3c5ff; }
+body[data-student-theme="dark"] .student-lesson-assessment-score--pass { color: #9ce7be; }
+body[data-student-theme="dark"] .student-lesson-assessment-score--fail { color: #ffadb8; }
 @media (max-width: 640px) {
   .lesson-progress-actions { flex-direction: column; align-items: flex-end; }
   .lesson-complete-panel { align-items: stretch; flex-direction: column; }

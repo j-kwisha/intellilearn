@@ -126,6 +126,32 @@ function LessonActionMenu({ onUpload, onDelete, onVersions, uploadLabel }) {
   );
 }
 
+function LessonAssessmentRow({ assessment, courseId, navigate, onEdit, onDelete }) {
+  return (
+    <div className="instr-lesson-assessment-row">
+      <span className="instr-lesson-assessment-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </span>
+      <div className="instr-lesson-assessment-main">
+        <button type="button" className="instr-lesson-assessment-title" onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${assessment.id}`)}>
+          {assessment.title}
+        </button>
+        <div className="instr-item-meta-row">
+          <span className="instr-tag-pill">{assessment.type.replace(/_/g, ' ')}</span>
+          <span>{assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment' : `${assessment.questions_count || 0} questions · ${Math.round(Number(assessment.total_points || 0))} pts`}</span>
+          <span className={`instr-tag-pill ${assessment.is_published ? 'instr-tag-pill--published' : ''}`}>{assessment.is_published ? 'Published' : 'Draft'}</span>
+        </div>
+        <AssessmentSchedule assessment={assessment} />
+      </div>
+      <div className="instr-file-row-links">
+        <button type="button" onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${assessment.id}`)} className="instr-link-action">Questions / Results</button>
+        <button type="button" onClick={() => onEdit(assessment)} className="instr-link-action">Edit</button>
+        <button type="button" onClick={() => onDelete(assessment)} className="instr-link-action instr-link-action--danger">Delete</button>
+      </div>
+    </div>
+  );
+}
+
 export default function InstructorCoursePage() {
   const { courseId } = useParams();
   const navigate = useNavigate();
@@ -137,7 +163,6 @@ export default function InstructorCoursePage() {
   const [tab, setTab] = useState('syllabus');
   const [loading, setLoading] = useState(true);
 
-  const [showAssessmentForm, setShowAssessmentForm] = useState(false);
   const [editingAssessment, setEditingAssessment] = useState(null);
   const [showAnnouncementForm, setShowAnnouncementForm] = useState(false);
   const [showMaterialForm, setShowMaterialForm] = useState(null); // lessonId
@@ -187,7 +212,22 @@ export default function InstructorCoursePage() {
 
   if (!course) return <p style={{ color: 'var(--instr-muted)', fontFamily: 'Inter, sans-serif' }}>Course not found.</p>;
 
-  const tabs = ['syllabus', 'lessons', 'assessments', 'announcements', 'students', 'calendar', 'learning_gain'];
+  const tabs = ['syllabus', 'lessons', 'announcements', 'students', 'calendar', 'learning_gain'];
+
+  const assessmentsForLesson = (lessonId) => assessments.filter((assessment) => (
+    Number(assessment.lesson_id || assessment.lesson?.id) === Number(lessonId)
+  ));
+  const unassignedAssessments = assessments.filter((assessment) => !assessment.lesson_id && !assessment.lesson?.id);
+
+  const deleteAssessment = async (assessment) => {
+    if (!confirm(`Delete "${assessment.title}"?`)) return;
+    try {
+      await api.delete(`/courses/${courseId}/assessments/${assessment.id}`);
+      setAssessments((current) => current.filter((item) => item.id !== assessment.id));
+    } catch (err) {
+      alert(err.response?.data?.message || 'Could not delete the assessment.');
+    }
+  };
 
   const deleteAnnouncement = async (id) => {
     if (!confirm('Delete this announcement?')) return;
@@ -339,9 +379,11 @@ export default function InstructorCoursePage() {
 
       {tab === 'lessons' && (
         <div style={{ display:'flex', flexDirection:'column', gap:'14px' }}>
-          <div style={{ display:'flex', justifyContent:'flex-end' }}>
+          <div style={{ display:'flex', justifyContent:'flex-end', gap:'10px', flexWrap:'wrap' }}>
+            <button onClick={() => navigate(`/instructor/courses/${courseId}/assessments/create`)} className="instr-outline-btn">+ New Assessment</button>
             <button onClick={() => navigate(`/instructor/courses/${courseId}/lessons/create`)} className="instr-pill-btn">+ New Lesson</button>
           </div>
+          {editingAssessment && <AssessmentForm key={editingAssessment.id} lessons={lessons} courseId={courseId} editAssessment={editingAssessment} onClose={() => { setEditingAssessment(null); }} onSuccess={() => { setEditingAssessment(null); fetchData(); }} />}
           {lessons.length === 0 ? <div className="instr-tab-empty">No lessons yet.</div> : lessons.map((lesson) => (
             <div key={lesson.id} className="instr-item-card instr-item-card--blue">
               <div className="instr-item-icon instr-item-icon--blue">
@@ -386,45 +428,52 @@ export default function InstructorCoursePage() {
                     ))}
                   </div>
                 )}
+                <div className="instr-lesson-assessments">
+                  <div className="instr-lesson-section-heading">
+                    <span>Assessments</span>
+                    <span className="instr-lesson-section-count">{assessmentsForLesson(lesson.id).length}</span>
+                    <button type="button" className="instr-link-action instr-lesson-add-assessment" onClick={() => navigate(`/instructor/courses/${courseId}/assessments/create?lesson_id=${lesson.id}`)}>+ Add assessment</button>
+                  </div>
+                  {assessmentsForLesson(lesson.id).length === 0 ? (
+                    <p className="instr-lesson-empty">No assessment has been added to this lesson.</p>
+                  ) : assessmentsForLesson(lesson.id).map((assessment) => (
+                    <LessonAssessmentRow
+                      key={assessment.id}
+                      assessment={assessment}
+                      courseId={courseId}
+                      navigate={navigate}
+                      onEdit={setEditingAssessment}
+                      onDelete={deleteAssessment}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           ))}
-          {versionLesson && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"><div className="bg-white rounded-xl p-5 w-full max-w-xl max-h-[80vh] overflow-auto"><div className="flex justify-between items-center"><h3 className="font-bold">History · {versionLesson.title}</h3><button onClick={() => setVersionLesson(null)}>Close</button></div><p className="text-xs text-slate-500 mt-1">Lesson edits and material changes save a recoverable snapshot.</p>{versionsLoading ? <p className="py-5">Loading history…</p> : lessonVersions.length === 0 ? <p className="py-5 text-sm text-slate-500">No saved versions yet. The first snapshot appears after your next edit.</p> : lessonVersions.map(version => <div key={version.id} className="flex items-center justify-between gap-3 border-t py-3"><span className="text-sm">{new Date(version.created_at).toLocaleString()} · {version.change_type.replace('_', ' ')}</span><button onClick={() => restoreLessonVersion(version.id)} className="px-3 py-1.5 rounded bg-emerald-700 text-white text-xs">Restore</button></div>)}</div></div>}
-        </div>
-      )}
-
-      {/* ── Assessments ── */}
-      {tab === 'assessments' && (
-        <div style={{ display:'flex', flexDirection:'column', gap:'14px' }}>
-          <div style={{ display:'flex', justifyContent:'flex-end' }}>
-            <button onClick={() => navigate(`/instructor/courses/${courseId}/assessments/create`)} className="instr-pill-btn">+ New Assessment</button>
-          </div>
-          {showAssessmentForm && <AssessmentForm lessons={lessons} courseId={courseId} editAssessment={null} onClose={() => { setShowAssessmentForm(false); }} onSuccess={() => { setShowAssessmentForm(false); fetchData(); }} />}
-          {editingAssessment && <AssessmentForm key={editingAssessment.id} lessons={lessons} courseId={courseId} editAssessment={editingAssessment} onClose={() => { setEditingAssessment(null); }} onSuccess={() => { setEditingAssessment(null); fetchData(); }} />}
-          {assessments.length === 0 ? <div className="instr-tab-empty">No assessments yet.</div> : assessments.map((a) => (
-            <div key={a.id} className="instr-item-card instr-item-card--amber">
+          {unassignedAssessments.length > 0 && (
+            <div className="instr-item-card instr-item-card--amber">
               <div className="instr-item-icon instr-item-icon--amber">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M12 10v4M12 17h.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
               </div>
               <div className="instr-item-body">
                 <div className="instr-item-title-row">
-                  <span className="instr-item-title" style={{ cursor:'pointer' }} onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${a.id}`)}>{a.title}</span>
-                  <div style={{ display:'flex', alignItems:'center', gap:'12px' }}>
-                    <button onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${a.id}`)} className="instr-link-action">Questions / Results</button>
-                    <button onClick={() => { setEditingAssessment(a); }} className="instr-link-action">Edit</button>
-                    <button onClick={async () => { if (!confirm('Delete this assessment?')) return; await api.delete(`/courses/${courseId}/assessments/${a.id}`); fetchData(); }} className="instr-link-action instr-link-action--danger">Delete</button>
-                  </div>
+                  <span className="instr-item-title">Assessments needing a lesson</span>
                 </div>
-                <div className="instr-item-meta-row">
-                  <span className="instr-tag-pill instr-tag-pill--published">{a.lesson ? `Lesson ${a.lesson.order + 1}: ${a.lesson.title}` : 'Lesson not assigned'}</span>
-                  <span className="instr-tag-pill">{a.type.replace(/_/g, ' ')}</span>
-                  <span style={{ fontSize:'13.5px', color:'var(--instr-ink-soft)' }}>{a.questions_count || 0} questions · {Math.round(Number(a.total_points || 0))} pts</span>
-                  <span className={`instr-tag-pill ${a.is_published ? 'instr-tag-pill--published' : ''}`}>{a.is_published ? 'Published' : 'Draft'}</span>
-                </div>
-                <AssessmentSchedule assessment={a} />
+                <p className="instr-lesson-empty">These older assessments were created before lesson selection became required. Edit each one and choose its lesson.</p>
+                {unassignedAssessments.map((assessment) => (
+                  <LessonAssessmentRow
+                    key={assessment.id}
+                    assessment={assessment}
+                    courseId={courseId}
+                    navigate={navigate}
+                    onEdit={setEditingAssessment}
+                    onDelete={deleteAssessment}
+                  />
+                ))}
               </div>
             </div>
-          ))}
+          )}
+          {versionLesson && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"><div className="bg-white rounded-xl p-5 w-full max-w-xl max-h-[80vh] overflow-auto"><div className="flex justify-between items-center"><h3 className="font-bold">History · {versionLesson.title}</h3><button onClick={() => setVersionLesson(null)}>Close</button></div><p className="text-xs text-slate-500 mt-1">Lesson edits and material changes save a recoverable snapshot.</p>{versionsLoading ? <p className="py-5">Loading history…</p> : lessonVersions.length === 0 ? <p className="py-5 text-sm text-slate-500">No saved versions yet. The first snapshot appears after your next edit.</p> : lessonVersions.map(version => <div key={version.id} className="flex items-center justify-between gap-3 border-t py-3"><span className="text-sm">{new Date(version.created_at).toLocaleString()} · {version.change_type.replace('_', ' ')}</span><button onClick={() => restoreLessonVersion(version.id)} className="px-3 py-1.5 rounded bg-emerald-700 text-white text-xs">Restore</button></div>)}</div></div>}
         </div>
       )}
 
