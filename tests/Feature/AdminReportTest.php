@@ -2,9 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Assessment, Course, Enrollment, Question, Submission, SubmissionAnswer, User};
-use Illuminate\Foundation\Testing\{RefreshDatabase, RefreshDatabaseState};
-use Illuminate\Support\Facades\{Http, Storage};
+use App\Models\Assessment;
+use App\Models\Course;
+use App\Models\Enrollment;
+use App\Models\Question;
+use App\Models\Submission;
+use App\Models\SubmissionAnswer;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -12,7 +21,10 @@ class AdminReportTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function beforeRefreshingDatabase(): void { RefreshDatabaseState::$migrated = false; }
+    protected function beforeRefreshingDatabase(): void
+    {
+        RefreshDatabaseState::$migrated = false;
+    }
 
     protected function tearDown(): void
     {
@@ -39,7 +51,7 @@ class AdminReportTest extends TestCase
 
     private function fixture(): array
     {
-        $this->travelTo(\Carbon\Carbon::parse('2026-10-10 12:00:00', 'UTC'));
+        $this->travelTo(Carbon::parse('2026-10-10 12:00:00', 'UTC'));
         Http::preventStrayRequests();
         Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
         $teacher = User::factory()->create(['role' => 'instructor']);
@@ -47,6 +59,7 @@ class AdminReportTest extends TestCase
         $course = Course::create(['name' => 'Information Security', 'code' => 'SEC101',
             'semester' => '2026', 'instructor_id' => $teacher->id, 'status' => 'active']);
         $this->enroll($course, $student);
+
         return [$course, $student, $teacher];
     }
 
@@ -152,7 +165,7 @@ class AdminReportTest extends TestCase
         $this->enroll($course, $dropped, ['status' => 'dropped']);
         $this->getJson('/api/admin/reports')->assertOk()->assertJsonPath('overview.students', 1)
             ->assertJsonPath('courses.0.expected_count', 3)->assertJsonPath('courses.0.missed_assessments', 1)
-            ->assertJsonPath('courses.0.average_score', null)->assertJsonPath('students.0.risk_status', 'insufficient_data');
+            ->assertJsonPath('courses.0.average_score', null);
     }
 
     public function test_course_instructor_and_deadline_filters_and_validation(): void
@@ -197,35 +210,16 @@ class AdminReportTest extends TestCase
             ->assertDontSee('PRIVATE STUDENT ESSAY')->assertDontSee('PRIVATE REFERENCE');
     }
 
-    public function test_ai_risk_is_validated_cached_and_uses_deduplicated_submission_metrics(): void
+    public function test_reports_use_observed_attention_reasons_without_predictive_fields(): void
     {
         [$course, $student] = $this->fixture();
         $quiz = $this->assessment($course);
         $this->submission($quiz, $student, ['percentage' => 40]);
-        $this->submission($quiz, $student, ['percentage' => 60, 'attempt_number' => 2]);
-        $this->assessment($course, ['available_from' => now()->addDay(), 'due_date' => now()->addDays(2)]);
-        Http::fake(['*/predict' => Http::response(['at_risk' => true, 'risk_probability' => 0.85, 'reasons' => ['Low quiz performance']])]);
-        $this->getJson('/api/admin/reports?include_risk=1')->assertOk()->assertJsonPath('students.0.risk_status', 'at_risk')
-            ->assertJsonPath('students.0.risk_probability', 85)->assertJsonPath('students.0.risk_reasons.0', 'Low quiz performance');
-        Http::assertSent(fn ($request) => $request['quiz_avg'] == 60 && $request['submission_rate'] == 1 && $request['missed_tasks'] == 0);
-        $this->getJson('/api/admin/reports?include_risk=1')->assertOk();
-        Http::assertSentCount(1);
-    }
-
-    public function test_ai_failures_malformed_responses_and_insufficient_data_do_not_appear_as_safe(): void
-    {
-        [$course, $student] = $this->fixture();
-        $quiz = $this->assessment($course);
-        $this->submission($quiz, $student);
-        foreach ([Http::response([], 500), Http::response('not json', 200),
-            Http::response(['at_risk' => false, 'risk_probability' => 2, 'reasons' => []]), Http::failedConnection()] as $failure) {
-            Http::fake(['*/predict' => $failure]);
-            $this->getJson('/api/admin/reports?include_risk=1')->assertOk()->assertJsonPath('students.0.risk_status', 'unavailable')
-                ->assertJsonPath('students.0.risk_probability', null)->assertJsonPath('courses.0.average_score', 90);
-        }
-        $new = User::factory()->create(['role' => 'student']);
-        $this->enroll($course, $new);
-        $response = $this->getJson('/api/admin/reports?include_risk=1')->assertOk();
-        $this->assertSame('insufficient_data', collect($response->json('students'))->firstWhere('student_id', $new->id)['risk_status']);
+        $response = $this->getJson('/api/admin/reports')->assertOk()
+            ->assertJsonPath('students.0.average_score', 40)
+            ->assertJsonPath('students.0.attention_reasons.0', 'Average score below 70%');
+        $this->assertArrayNotHasKey('risk_status', $response->json('students.0'));
+        $this->assertArrayNotHasKey('risk_probability', $response->json('students.0'));
+        Http::assertNothingSent();
     }
 }

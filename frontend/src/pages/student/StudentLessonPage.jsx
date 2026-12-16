@@ -12,9 +12,11 @@ export default function StudentLessonPage() {
   const [markError, setMarkError] = useState('');
   const [autoMarked, setAutoMarked] = useState(false);
   const [isMarking, setIsMarking] = useState(false);
+  const [modulePlan, setModulePlan] = useState(null);
   const startTime = useRef(null);
   const timerRef = useRef(null);
   const markedRef = useRef(false);
+  const requestedPlanRef = useRef(false);
 
   useEffect(() => {
     api.get(`/courses/${courseId}/lessons/${lessonId}`)
@@ -67,6 +69,14 @@ export default function StudentLessonPage() {
     }, 1000);
     return () => clearInterval(timerRef.current);
   }, [lesson, lessonId, autoMarked, markAsDone]);
+
+  useEffect(() => {
+    if ((!autoMarked && lesson?.my_progress !== 'done') || requestedPlanRef.current) return;
+    requestedPlanRef.current = true;
+    api.get(`/learning-analytics/courses/${courseId}/recommendations`, { params: { lesson_id: lessonId } })
+      .then(({ data }) => setModulePlan(data))
+      .catch(() => setModulePlan(null));
+  }, [autoMarked, courseId, lesson?.my_progress, lessonId]);
 
   if (loading) {
     return (
@@ -186,6 +196,24 @@ export default function StudentLessonPage() {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center">
           <p className="text-emerald-700 font-medium text-sm">✓ You've completed this lesson!</p>
         </div>
+      )}
+
+      {modulePlan && (
+        <section className="module-feedback-panel">
+          <p className="learning-eyebrow">MODULE-SPECIFIC AI SUPPORT</p>
+          <h3>Your next learning steps</h3>
+          <p>{modulePlan.summary}</p>
+          <div className="module-feedback-list">
+            {modulePlan.recommendations.map((item, index) => (
+              <article key={`${item.title}-${index}`}>
+                <strong>{item.title}</strong>
+                <span>{item.reason}</span>
+                <p>{item.action}</p>
+              </article>
+            ))}
+          </div>
+          <small>{modulePlan.source === 'ai' ? 'Grounded in this module and your recorded learning data.' : 'Data-based guidance is shown while the AI provider is unavailable.'}</small>
+        </section>
       )}
     </div>
   );

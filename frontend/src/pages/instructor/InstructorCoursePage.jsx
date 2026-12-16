@@ -514,9 +514,9 @@ export default function InstructorCoursePage() {
                 <h3>Class join code</h3>
                 <p>Share this code with students so they can join the course directly.</p>
               </div>
-              <button onClick={() => navigate(`/instructor/courses/${courseId}/ai-summary`)} className="instr-ai-summary-btn">
+              <button onClick={() => navigate('/instructor/analytics')} className="instr-ai-summary-btn">
                 <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.6 4.8L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.2L12 3Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/></svg>
-                AI Student Summary
+                Learning Analytics
               </button>
             </div>
             <div className="instr-joincode-row">

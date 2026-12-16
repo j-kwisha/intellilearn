@@ -25,7 +25,7 @@ import StudentLessonPage from './pages/student/StudentLessonPage';
 import StudentMaterialViewerPage from './pages/student/StudentMaterialViewerPage';
 import StudentProfilePage from './pages/student/StudentProfilePage';
 import StudentCalendarPage from './pages/student/StudentCalendarPage';
-import StudentRiskCheckPage from './pages/student/StudentRiskCheckPage';
+import StudentLearningAnalyticsPage from './pages/student/StudentLearningAnalyticsPage';
 
 // Instructor
 import InstructorDashboard from './pages/instructor/InstructorDashboard';
@@ -35,9 +35,9 @@ import InstructorAssessmentPage from './pages/instructor/InstructorAssessmentPag
 import InstructorStudentsPage from './pages/instructor/InstructorStudentsPage';
 import InstructorGradePage from './pages/instructor/InstructorGradePage';
 import InstructorCreateCoursePage from './pages/instructor/InstructorCreateCoursePage';
-import InstructorAiSummaryPage from './pages/instructor/InstructorAiSummaryPage';
 import InstructorCreateLessonPage from './pages/instructor/InstructorCreateLessonPage';
 import InstructorCreateAssessmentPage from './pages/instructor/InstructorCreateAssessmentPage';
+import InstructorAnalyticsPage from './pages/instructor/InstructorAnalyticsPage';
 
 // Admin
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -121,11 +121,12 @@ export default function App() {
               <DashboardLayout><StudentProfilePage /></DashboardLayout>
             </ProtectedRoute>
           } />
-          <Route path="/student/risk-check" element={
+          <Route path="/student/analytics" element={
             <ProtectedRoute roles={['student']}>
-              <DashboardLayout><StudentRiskCheckPage /></DashboardLayout>
+              <DashboardLayout><StudentLearningAnalyticsPage /></DashboardLayout>
             </ProtectedRoute>
           } />
+          <Route path="/student/risk-check" element={<Navigate to="/student/analytics" replace />} />
 
           {/* ── Instructor ──
                /instructor and /instructor/courses are self-contained (own sidebar).
@@ -165,11 +166,12 @@ export default function App() {
               <InstructorLayout><InstructorGradePage /></InstructorLayout>
             </ProtectedRoute>
           } />
-          <Route path="/instructor/courses/:courseId/ai-summary" element={
+          <Route path="/instructor/analytics" element={
             <ProtectedRoute roles={['instructor']}>
-              <InstructorLayout><InstructorAiSummaryPage /></InstructorLayout>
+              <InstructorLayout><InstructorAnalyticsPage /></InstructorLayout>
             </ProtectedRoute>
           } />
+          <Route path="/instructor/courses/:courseId/ai-summary" element={<Navigate to="/instructor/analytics" replace />} />
           <Route path="/instructor/courses/:courseId/lessons/create" element={
             <ProtectedRoute roles={['instructor']}>
               <InstructorLayout><InstructorCreateLessonPage /></InstructorLayout>

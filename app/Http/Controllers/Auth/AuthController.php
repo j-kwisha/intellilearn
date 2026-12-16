@@ -167,8 +167,9 @@ class AuthController extends Controller
             ], 403);
         }
 
-        // Update last login timestamp — feeds into predictive analytics
+        // Update login activity for the learning analytics dashboard.
         $user->update(['last_login_at' => now()]);
+        \App\Models\LoginEvent::record($user, 'password');
 
         // Create token
         $token = $user->createToken('auth-token')->plainTextToken;
@@ -209,6 +210,7 @@ class AuthController extends Controller
         DB::table('admin_login_challenges')->where('id', $challenge->id)->delete();
         if (!$user) return response()->json(['message' => 'This account is unavailable.'], 403);
         $user->update(['last_login_at' => now()]);
+        \App\Models\LoginEvent::record($user, 'admin_code');
         return response()->json([
             'message' => 'Login successful.',
             'user' => ['id' => $user->id, 'first_name' => $user->first_name, 'last_name' => $user->last_name,

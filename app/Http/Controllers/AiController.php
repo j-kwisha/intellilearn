@@ -2,21 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Assessment;
-use App\Models\Course;
-use App\Models\Enrollment;
 use App\Models\LessonMaterial;
 use App\Models\Submission;
-use App\Models\User;
+use App\Services\MaterialContextService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 class AiController extends Controller
 {
-    private const MIN_ASSESSMENTS_FOR_RISK = 3;
-    private const MIN_COMPLETED_ASSESSMENTS_FOR_RISK = 2;
-
     private string $aiServiceUrl;
 
     public function __construct()
@@ -24,175 +19,6 @@ class AiController extends Controller
         $this->aiServiceUrl = env('AI_SERVICE_URL', 'http://127.0.0.1:8001');
     }
 
-    // ─────────────────────────────────────────────
-    // 1. AT-RISK PREDICTION (manual input)
-    // ─────────────────────────────────────────────
-
-    /**
-     * POST /api/ai/predict
-     * Manual input prediction (fallback form)
-     */
-    public function predict(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'quiz_avg'        => ['required', 'numeric', 'min:0', 'max:100'],
-            'login_count'     => ['required', 'integer', 'min:0'],
-            'submission_rate' => ['required', 'numeric', 'min:0', 'max:1'],
-            'missed_tasks'    => ['required', 'integer', 'min:0'],
-        ]);
-
-        $response = Http::timeout(5)->post("{$this->aiServiceUrl}/predict", $validated);
-
-        if ($response->failed()) {
-            return response()->json(['message' => 'AI service is unavailable.'], 503);
-        }
-
-        return response()->json($response->json());
-    }
-
-    // ─────────────────────────────────────────────
-    // 2. AT-RISK PREDICTION (auto — from DB metrics)
-    // ─────────────────────────────────────────────
-
-    /**
-     * GET /api/ai/courses/{course}/student-risk
-     * Instructor views risk for all students in a course (uses real DB data)
-     */
-    public function courseRisk(Request $request, Course $course): JsonResponse
-    {
-        $user = $request->user();
-        $validated = $request->validate([
-            'force_student_id' => ['nullable', 'integer', 'min:1'],
-        ]);
-        $forceStudentId = (int) ($validated['force_student_id'] ?? 0);
-
-        if (! $user->isAdmin() && ! ($user->isInstructor() && $course->instructor_id === $user->id)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
-
-        $students = $course->students()->wherePivot('status', 'active')
-            ->select('users.id', 'first_name', 'last_name', 'email')
-            ->get();
-
-        $totalAssessments = Assessment::where('course_id', $course->id)
-            ->where('is_published', true)
-            ->where('type', '!=', 'paper_based')
-            ->count();
-
-        $results = [];
-
-        foreach ($students as $student) {
-            $metrics = $this->computeStudentMetrics($student->id, $course->id, $totalAssessments);
-            $manualCalculation = $forceStudentId === $student->id;
-
-            // Don't predict if student has no data yet
-            if ($this->hasInsufficientData($metrics, $totalAssessments, $manualCalculation)) {
-                $results[] = [
-                    'student'          => $student,
-                    'metrics'          => $metrics,
-                    'at_risk'          => null,
-                    'risk_probability' => null,
-                    'status'           => 'not_assessed',
-                    'reasons'          => [],
-                    'assessment_count' => $totalAssessments,
-                    'can_calculate_manually' => $metrics['quiz_submission_count'] >= 1,
-                ];
-                continue;
-            }
-
-            $aiResponse = Http::timeout(5)->post("{$this->aiServiceUrl}/predict", $this->predictionInput($metrics));
-
-            $prediction = $aiResponse->successful()
-                ? $aiResponse->json()
-                : ['at_risk' => null, 'risk_probability' => null, 'safe_probability' => null, 'reasons' => []];
-
-            $results[] = [
-                'student'          => $student,
-                'metrics'          => $metrics,
-                'at_risk'          => $prediction['at_risk'],
-                'risk_probability' => $prediction['risk_probability'],
-                'status'           => 'assessed',
-                'reasons'          => $prediction['reasons'] ?? [],
-                'assessment_count' => $totalAssessments,
-                'calculation_mode' => $manualCalculation ? 'manual' : 'automatic',
-            ];
-        }
-
-        return response()->json(['results' => $results]);
-    }
-
-    /**
-     * GET /api/ai/my-risk
-     * Student views their own risk result (uses real DB data)
-     */
-    public function myRisk(Request $request): JsonResponse
-    {
-        $user = $request->user();
-        $validated = $request->validate([
-            'force_course_id' => ['nullable', 'integer', 'min:1'],
-        ]);
-        $forceCourseId = (int) ($validated['force_course_id'] ?? 0);
-
-        if (! $user->isStudent()) {
-            return response()->json(['message' => 'Only students can use this endpoint.'], 403);
-        }
-
-        // Get all active enrollments
-        $enrollments = Enrollment::where('user_id', $user->id)
-            ->where('status', 'active')
-            ->with('course:id,name,code')
-            ->get();
-
-        $results = [];
-
-        foreach ($enrollments as $enrollment) {
-            $course = $enrollment->course;
-            $totalAssessments = Assessment::where('course_id', $course->id)
-                ->where('is_published', true)
-                ->where('type', '!=', 'paper_based')
-                ->count();
-
-            $metrics = $this->computeStudentMetrics($user->id, $course->id, $totalAssessments);
-            $manualCalculation = $forceCourseId === $course->id;
-
-            // Don't predict if student has no data yet
-            if ($this->hasInsufficientData($metrics, $totalAssessments, $manualCalculation)) {
-                $results[] = [
-                    'course'           => $course,
-                    'metrics'          => $metrics,
-                    'at_risk'          => null,
-                    'risk_probability' => null,
-                    'status'           => 'not_assessed',
-                    'reasons'          => [],
-                    'assessment_count' => $totalAssessments,
-                    'can_calculate_manually' => $metrics['quiz_submission_count'] >= 1,
-                ];
-                continue;
-            }
-
-            $aiResponse = Http::timeout(5)->post("{$this->aiServiceUrl}/predict", $this->predictionInput($metrics));
-
-            $prediction = $aiResponse->successful()
-                ? $aiResponse->json()
-                : ['at_risk' => null, 'risk_probability' => null, 'safe_probability' => null, 'reasons' => []];
-
-            $results[] = [
-                'course'           => $course,
-                'metrics'          => $metrics,
-                'at_risk'          => $prediction['at_risk'],
-                'risk_probability' => $prediction['risk_probability'],
-                'status'           => 'assessed',
-                'reasons'          => $prediction['reasons'] ?? [],
-                'assessment_count' => $totalAssessments,
-                'calculation_mode' => $manualCalculation ? 'manual' : 'automatic',
-            ];
-        }
-
-        return response()->json(['results' => $results]);
-    }
-
-    // ─────────────────────────────────────────────
-    // 3. LEARNING RECOMMENDATIONS
     // ─────────────────────────────────────────────
 
     /**
@@ -203,7 +29,7 @@ class AiController extends Controller
     {
         $validated = $request->validate([
             'quiz_avg' => ['required', 'numeric', 'min:0', 'max:100'],
-            'topic'    => ['nullable', 'string', 'max:100'],
+            'topic' => ['nullable', 'string', 'max:100'],
         ]);
 
         $response = Http::timeout(5)->post("{$this->aiServiceUrl}/recommend", $validated);
@@ -251,19 +77,19 @@ class AiController extends Controller
         }
 
         $percentage = $submission->percentage ?? 0;
-        $incorrectAnswers = $submission->answers->filter(fn($a) => $a->is_correct === false);
+        $incorrectAnswers = $submission->answers->filter(fn ($a) => $a->is_correct === false);
 
         // Performance summary
-        $summary = match(true) {
+        $summary = match (true) {
             $percentage >= 90 => 'Excellent work! You have a strong understanding of this topic.',
             $percentage >= 75 => 'Good job! You passed, but there is still room to improve.',
             $percentage >= 60 => 'You are close to passing. Review the topics below to improve.',
-            default           => 'You need to review this topic more carefully before the next attempt.',
+            default => 'You need to review this topic more carefully before the next attempt.',
         };
 
         // Weak areas from incorrect answers
         $weakTopics = $incorrectAnswers
-            ->map(fn($a) => $a->question?->topic ?? null)
+            ->map(fn ($a) => $a->question?->topic ?? null)
             ->filter()
             ->unique()
             ->values()
@@ -276,17 +102,17 @@ class AiController extends Controller
             $suggestions[] = 'Try re-reading the topics before your next attempt.';
         }
         if (count($weakTopics) > 0) {
-            $suggestions[] = 'Focus on these topics: ' . implode(', ', $weakTopics) . '.';
+            $suggestions[] = 'Focus on these topics: '.implode(', ', $weakTopics).'.';
         }
         if ($submission->assessment?->max_attempts > 1 && $percentage < 75) {
             $suggestions[] = 'You have remaining attempts — use them after reviewing.';
         }
 
         return response()->json([
-            'score'       => $submission->score,
-            'total'       => $submission->total_points,
-            'percentage'  => $percentage,
-            'summary'     => $summary,
+            'score' => $submission->score,
+            'total' => $submission->total_points,
+            'percentage' => $percentage,
+            'summary' => $summary,
             'weak_topics' => $weakTopics,
             'suggestions' => $suggestions,
         ]);
@@ -313,10 +139,10 @@ class AiController extends Controller
         $materialId = $validated['material_id'] ?? null;
         if ($materialId !== null) {
             $material = LessonMaterial::findOrFail($materialId);
-            $contexts = app(\App\Services\MaterialContextService::class);
+            $contexts = app(MaterialContextService::class);
             $contexts->authorize($request->user(), $material);
             $context = $contexts->resolve($material);
-            if (!$context['has_text']) {
+            if (! $context['has_text']) {
                 return response()->json(['response' => 'The module text is unavailable or could not be read. Please reopen the material or ask your instructor for a readable copy.',
                     'in_scope' => false, 'context_status' => $context['context_status']], 409);
             }
@@ -336,16 +162,17 @@ class AiController extends Controller
         }
         try {
             $response = Http::timeout(25)->post("{$this->aiServiceUrl}/chatbot", $payload);
-        } catch (\Illuminate\Http\Client\ConnectionException $error) {
+        } catch (ConnectionException $error) {
             return response()->json(['response' => 'The assistant is taking too long to respond. Please try again shortly.', 'in_scope' => false], 503);
         }
         if ($response->failed()) {
             return response()->json(['response' => 'The assistant is currently unavailable. Please try again shortly.', 'in_scope' => false], 503);
         }
         $body = $response->json();
-        if (!is_array($body) || !is_string($body['response'] ?? null) || trim($body['response']) === '') {
+        if (! is_array($body) || ! is_string($body['response'] ?? null) || trim($body['response']) === '') {
             return response()->json(['response' => 'The assistant could not return a readable answer. Please try again.', 'in_scope' => false], 502);
         }
+
         return response()->json($body);
     }
 
@@ -392,8 +219,9 @@ class AiController extends Controller
     /** GET /api/ai/materials/{material}/context: refresh legacy truncated text on first use. */
     public function materialContext(Request $request, LessonMaterial $material): JsonResponse
     {
-        $contexts = app(\App\Services\MaterialContextService::class);
+        $contexts = app(MaterialContextService::class);
         $contexts->authorize($request->user(), $material);
+
         return response()->json($contexts->resolve($material));
     }
 
@@ -401,109 +229,4 @@ class AiController extends Controller
     // HELPER
     // ─────────────────────────────────────────────
 
-    private function hasInsufficientData(array $metrics, int $totalAssessments, bool $manualCalculation = false): bool
-    {
-        // A manual check may use a smaller sample, but never fabricate a label
-        // for a student who has not completed any assessment in this course.
-        if ($manualCalculation) return ($metrics['quiz_submission_count'] ?? 0) < 1;
-
-        // A risk label needs several assessment opportunities from this course;
-        // one or two activities are too little evidence for a useful trend.
-        if ($totalAssessments < self::MIN_ASSESSMENTS_FOR_RISK) return true;
-
-        // Require results from at least two different assessments. Multiple
-        // attempts on one assessment must not make a student eligible early.
-        if (($metrics['submission_count'] ?? 0) < self::MIN_COMPLETED_ASSESSMENTS_FOR_RISK) return true;
-
-        // The trained model uses quiz average, so at least one graded quiz is
-        // required even if the student completed other activity types.
-        if (($metrics['quiz_submission_count'] ?? 0) < 1) return true;
-
-        // Student has made no submissions at all
-        // Computed zero values may be represented as 0 or 0.0. Compare them
-        // numerically so a brand-new student is never sent to the prediction
-        // model merely because the value types differ.
-        $hasNoSubmissions = (int) $metrics['login_count'] <= 0
-            && (float) $metrics['submission_rate'] <= 0.0
-            && (float) $metrics['quiz_avg'] <= 0.0;
-
-        return $hasNoSubmissions;
-    }
-
-    private function computeStudentMetrics(int $studentId, int $courseId, int $totalAssessments): array
-    {
-        $now = now();
-        $assessments = Assessment::query()
-            ->where('course_id', $courseId)
-            ->where('is_published', true)
-            ->where('type', '!=', 'paper_based')
-            ->get(['id', 'available_from', 'due_date']);
-
-        // Quiz average from graded submissions
-        $submissions = Submission::where('user_id', $studentId)
-            ->where('status', 'graded')
-            ->whereHas('assessment', fn($q) => $q->where('course_id', $courseId)->where('type', 'quiz'))
-            ->get();
-
-        $quizAvg = $submissions->count() > 0
-            ? round($submissions->avg('percentage'), 2)
-            : 0;
-        $quizSubmissionCount = $submissions->pluck('assessment_id')->unique()->count();
-
-        $submittedIds = Submission::where('user_id', $studentId)
-            ->whereIn('assessment_id', $assessments->pluck('id'))
-            ->whereIn('status', ['submitted', 'graded'])
-            ->distinct()
-            ->pluck('assessment_id');
-        $submittedCount = $submittedIds->count();
-
-        // Only assessments whose deadline has arrived can reduce the submission
-        // rate. An early submission is also an eligible opportunity, but an
-        // unfinished future assessment must not count against the student.
-        $eligibleAssessments = $assessments->filter(function (Assessment $assessment) use ($submittedIds, $now): bool {
-            if ($assessment->available_from && $assessment->available_from->gt($now)) return false;
-
-            return $submittedIds->contains($assessment->id)
-                || ! $assessment->due_date
-                || $assessment->due_date->lte($now);
-        });
-        $eligibleIds = $eligibleAssessments->pluck('id');
-        $eligibleSubmittedCount = $submittedIds->intersect($eligibleIds)->count();
-
-        $submissionRate = $eligibleAssessments->isNotEmpty()
-            ? round($eligibleSubmittedCount / $eligibleAssessments->count(), 2)
-            : 0;
-
-        // A task is missed only after its due date passes without a submission.
-        $missedTasks = $assessments->filter(fn (Assessment $assessment) =>
-            $assessment->due_date
-            && $assessment->due_date->lt($now)
-            && ! $submittedIds->contains($assessment->id)
-        )->count();
-
-        // Login count (approximate: number of distinct submission days as proxy)
-        $loginCount = Submission::where('user_id', $studentId)
-            ->whereHas('assessment', fn($q) => $q->where('course_id', $courseId))
-            ->selectRaw('COUNT(DISTINCT DATE(created_at)) as days')
-            ->value('days') ?? 0;
-
-        return [
-            'quiz_avg'        => $quizAvg,
-            'login_count'     => (int) $loginCount,
-            'submission_rate' => $submissionRate,
-            'missed_tasks'    => $missedTasks,
-            'submission_count' => $submittedCount,
-            'quiz_submission_count' => $quizSubmissionCount,
-        ];
-    }
-
-    private function predictionInput(array $metrics): array
-    {
-        return array_intersect_key($metrics, array_flip([
-            'quiz_avg',
-            'login_count',
-            'submission_rate',
-            'missed_tasks',
-        ]));
-    }
 }

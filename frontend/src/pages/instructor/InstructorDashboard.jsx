@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContextStore';
 import api from '../../services/api';
-import { shouldProcessDashboardRisk } from '../../services/dashboardRisk';
 import ProfileAvatar from '../../components/shared/ProfileAvatar';
 import ThemeSwitch from '../../components/shared/ThemeSwitch';
 import useSiteTheme from '../../hooks/useSiteTheme';
@@ -10,8 +9,8 @@ import logo from '../../assets/intellilearn-mark.png';
 import instructorMascot from '../../assets/instructor_db_profile.png';
 
 // ── dummy data (shown while loading) ──
-const DUMMY_STATS = { my_courses: 0, total_students: 0, pending_grading: null, class_average: null, at_risk_students: 0 };
-const DUMMY_COURSES = [], DUMMY_SUBMISSIONS = [], DUMMY_AT_RISK = [];
+const DUMMY_STATS = { my_courses: 0, total_students: 0, pending_grading: null, class_average: null, average_module_completion: 0 };
+const DUMMY_COURSES = [], DUMMY_SUBMISSIONS = [];
 
 const courseIconColors = [
   { bg: '#dbeafe', color: '#1d4ed8' },   // deep blue
@@ -65,6 +64,11 @@ function InstructorSidebar({ user, onLogout, location }) {
       <svg className="instr-nav-icon" viewBox="0 0 24 24" fill="none">
         <path d="M22 10 12 5 2 10l10 5 10-5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
         <path d="M6 12v5c0 1.1 2.7 2.5 6 2.5s6-1.4 6-2.5v-5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+      </svg>
+    )},
+    { label: 'Analytics', path: '/instructor/analytics', icon: (
+      <svg className="instr-nav-icon" viewBox="0 0 24 24" fill="none">
+        <path d="M4 20V11M10 20V5M16 20v-7M22 20V8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
       </svg>
     )},
     { label: 'Profile', path: '/instructor/profile', icon: (
@@ -124,22 +128,13 @@ export default function InstructorDashboard() {
   const [stats, setStats]             = useState(DUMMY_STATS);
   const [courses, setCourses]         = useState(DUMMY_COURSES);
   const [submissions, setSubmissions] = useState(DUMMY_SUBMISSIONS);
-  const [atRisk, setAtRisk]           = useState(DUMMY_AT_RISK);
+  const [courseProgress, setCourseProgress] = useState([]);
   const [loading, setLoading]         = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen]   = useState(false);
-  const [expandedCourses, setExpandedCourses] = useState({}); // Track which courses are expanded
   const searchRef                     = useRef(null);
 
   const handleLogout = async () => { if (await logout()) navigate('/login'); };
-
-  // Toggle course expansion in at-risk section
-  const toggleCourseExpansion = (courseName) => {
-    setExpandedCourses(prev => ({
-      ...prev,
-      [courseName]: !prev[courseName]
-    }));
-  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -161,76 +156,19 @@ export default function InstructorDashboard() {
           if (subRes.data?.submissions?.length > 0) setSubmissions(subRes.data.submissions);
         } catch { /* Optional dashboard data is unavailable. */ }
 
-        // Fetch at-risk students — try AI endpoint per course, fall back gracefully
-        const riskStudents = [];
-        for (const course of courseList) {
+        const progress = (await Promise.all(courseList.map(async (course) => {
           try {
-            const riskRes = await api.get(`/ai/courses/${course.id}/student-risk`);
-            const results = riskRes.data?.results || [];
-            results.forEach((r) => {
-              // Never estimate risk for students the backend marked as not
-              // assessed, and never override a confirmed safe prediction.
-              if (!shouldProcessDashboardRisk(r)) return;
-
-              const name = `${r.student.first_name} ${r.student.last_name}`;
-              const m = r.metrics || {};
-
-              // AI service gave a confirmed at-risk prediction
-              if (r.status === 'assessed' && r.at_risk === true) {
-                riskStudents.push({
-                  id: `${course.id}-${r.student.id}`,
-                  name,
-                  course: `${course.code}${course.section ? ' - ' + course.section : ''}`,
-                  risk_score: Math.round((r.risk_probability ?? 0) * 100),
-                  risk_level: (r.risk_probability ?? 0) >= 0.7 ? 'High Risk' : 'Medium',
-                  initials: name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
-                  reasons: r.reasons || [],
-                });
-                return;
-              }
-
-              // AI service down for an otherwise assessed student: use the
-              // same thresholds as /instructor/stats.
-              // quiz_avg < 70 || submission_rate < 0.6 || missed_tasks > 3
-              const quizAtRisk = m.quiz_avg != null && m.quiz_avg < 70;
-              const rateAtRisk = m.submission_rate != null && m.submission_rate < 0.6;
-              const missedAtRisk = m.missed_tasks != null && m.missed_tasks > 3;
-
-              if (quizAtRisk || rateAtRisk || missedAtRisk) {
-                const reasons = [];
-                if (quizAtRisk) reasons.push('Low quiz performance');
-                if (missedAtRisk) reasons.push('Missed multiple tasks');
-                if (rateAtRisk) reasons.push('Low submission rate');
-
-                const estimatedScore = Math.min(95, Math.round(
-                  (quizAtRisk ? ((70 - Math.min(70, m.quiz_avg)) / 70) * 40 : 0) +
-                  (rateAtRisk ? ((1 - Math.min(1, m.submission_rate)) * 35) : 0) +
-                  (missedAtRisk ? (Math.min(m.missed_tasks, 6) / 6) * 25 : 0)
-                ));
-
-                riskStudents.push({
-                  id: `${course.id}-${r.student.id}`,
-                  name,
-                  course: `${course.code}${course.section ? ' - ' + course.section : ''}`,
-                  risk_score: estimatedScore,
-                  risk_level: estimatedScore >= 55 ? 'High Risk' : 'Medium',
-                  initials: name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
-                  reasons,
-                });
-              }
-            });
+            const { data } = await api.get(`/learning-analytics/courses/${course.id}`);
+            return { course, ...data.summary };
           } catch {
-            // This course's AI endpoint failed — skip it, don't kill the whole loop
+            return null;
           }
+        }))).filter(Boolean);
+        setCourseProgress(progress);
+        if (progress.length) {
+          const averageCompletion = progress.reduce((sum, item) => sum + Number(item.average_module_completion || 0), 0) / progress.length;
+          setStats(prev => ({ ...prev, average_module_completion: averageCompletion }));
         }
-
-        setAtRisk(riskStudents);
-        // Sync the at-risk count with what we actually found
-        // (if AI found more/less than stats endpoint, show actual list count)
-        setStats(prev => ({
-          ...prev,
-          at_risk_students: riskStudents.length,
-        }));
 
       } catch (err) {
         console.warn('Instructor dashboard API unavailable.', err);
@@ -445,7 +383,7 @@ export default function InstructorDashboard() {
             </div>
           </div>
 
-          {/* At-Risk Students */}
+          {/* Module Completion */}
           <div className="instr-stat-card instr-stat-card--maroon">
             <svg className="instr-card-wave" viewBox="0 0 400 140" preserveAspectRatio="none">
               <path d="M0,90 C60,120 120,70 190,90 C260,110 320,80 400,95 L400,140 L0,140 Z" fill="rgba(255,255,255,0.10)"/>
@@ -455,9 +393,9 @@ export default function InstructorDashboard() {
               <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 2 20h20L12 3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M12 10v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><circle cx="12" cy="17" r="0.9" fill="currentColor"/></svg>
             </div>
             <div className="instr-stat-body">
-              <span className="instr-stat-label">AT-RISK STUDENTS</span>
-              <span className="instr-stat-value">{stats?.at_risk_students ?? '—'}</span>
-              {(stats?.at_risk_students ?? 0) > 0 && <span className="instr-stat-sub">Needs attention</span>}
+              <span className="instr-stat-label">MODULE COMPLETION</span>
+              <span className="instr-stat-value">{Math.round(stats?.average_module_completion ?? 0)}%</span>
+              <span className="instr-stat-sub">Across your courses</span>
             </div>
           </div>
         </div>
@@ -498,7 +436,7 @@ export default function InstructorDashboard() {
           )}
         </div>
 
-        {/* Bottom two-column: Submissions + At-Risk */}
+        {/* Bottom two-column: submissions and learning progress */}
         <div className="instr-insights-grid">
           {/* Recent Submissions */}
           <div className="instr-insight-panel">
@@ -530,154 +468,25 @@ export default function InstructorDashboard() {
             )}
           </div>
 
-          {/* At-Risk */}
+          {/* Learning progress */}
           <div className="instr-insight-panel">
             <div className="instr-insight-panel-header">
-              <h3>Predictive Analytics — At-Risk Students by Course</h3>
-              <Link to="/instructor/students" className="instr-view-all-link">
-                View all
+              <h3>Course Learning Progress</h3>
+              <Link to="/instructor/analytics" className="instr-view-all-link">
+                Open analytics
                 <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </Link>
             </div>
-            {atRisk.length === 0 ? (
-              <div style={{ padding: '28px 4px', textAlign: 'center', fontFamily: 'Inter, sans-serif' }}>
-                {(stats?.at_risk_students ?? 0) > 0 ? (
-                  <>
-                    <p style={{ fontSize: 14, color: 'var(--instr-muted)', margin: '0 0 6px' }}>
-                      Loading student risk data…
-                    </p>
-                    <p style={{ fontSize: 12, color: 'var(--instr-muted)', margin: 0 }}>
-                      The analytics service may be starting up. Try refreshing in a moment.
-                    </p>
-                  </>
-                ) : (
-                  <p style={{ fontSize: 14, color: 'var(--instr-muted)', margin: 0 }}>
-                    No students are currently identified as at risk.
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="instr-risk-list">
-                {(() => {
-                  // Group at-risk students by course
-                  const groupedByCourse = atRisk.reduce((groups, student) => {
-                    const course = student.course;
-                    if (!groups[course]) groups[course] = [];
-                    groups[course].push(student);
-                    return groups;
-                  }, {});
-
-                  return Object.entries(groupedByCourse).map(([courseName, students]) => {
-                    const isExpanded = expandedCourses[courseName] || false;
-                    
-                    return (
-                      <div key={courseName} style={{ marginBottom: '12px' }}>
-                        {/* Clickable Course header with dropdown arrow */}
-                        <button
-                          className="instr-risk-course-toggle"
-                          onClick={() => toggleCourseExpansion(courseName)}
-                          style={{ 
-                            width: '100%',
-                            padding: '12px 16px', 
-                            background: 'linear-gradient(135deg, #f0f7f3 0%, #e6f3ea 100%)',
-                            borderRadius: '8px',
-                            marginBottom: isExpanded ? '8px' : '0',
-                            border: '1px solid #d1e7d7',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            transition: 'all 0.2s ease'
-                          }}
-                        >
-                          <h4 className="instr-risk-course-title" style={{
-                            margin: 0, 
-                            fontSize: '14px', 
-                            fontWeight: 600, 
-                            color: '#065f46',
-                            fontFamily: 'Poppins, sans-serif'
-                          }}>
-                            {courseName} ({students.length} at-risk student{students.length !== 1 ? 's' : ''})
-                          </h4>
-                          
-                          {/* Dropdown arrow */}
-                          <svg 
-                            className="instr-risk-course-chevron"
-                            style={{ 
-                              width: '16px', 
-                              height: '16px', 
-                              transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                              transition: 'transform 0.2s ease',
-                              color: '#065f46'
-                            }} 
-                            viewBox="0 0 24 24" 
-                            fill="none"
-                          >
-                            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                        </button>
-                        
-                        {/* Collapsible students list */}
-                        {isExpanded && (
-                          <div className="instr-risk-students" style={{
-                            background: '#fafcfb',
-                            borderRadius: '8px',
-                            border: '1px solid #e6f3ea',
-                            overflow: 'hidden'
-                          }}>
-                            {students.map((student, index) => {
-                              const isHigh = student.risk_level === 'High Risk';
-                              const barColor = isHigh ? '#e0453c' : '#f0a020';
-                              const badgeStyle = isHigh
-                                ? { background: '#fdecec', color: '#e0453c' }
-                                : { background: '#fbf0d9', color: '#b9790f' };
-                              return (
-                                <Link 
-                                  to="/instructor/students" 
-                                  key={student.id} 
-                                  className="instr-risk-row"
-                                  style={{
-                                    borderBottom: index < students.length - 1 ? '1px solid #e6f3ea' : 'none',
-                                    margin: 0,
-                                    borderRadius: 0
-                                  }}
-                                >
-                                  <div className="instr-risk-avatar">{student.initials}</div>
-                                  <div className="instr-risk-body">
-                                    <div className="instr-risk-top">
-                                      <span className="instr-risk-name">{student.name}</span>
-                                      <span className="instr-risk-score">Risk Score: {student.risk_score}%</span>
-                                    </div>
-                                    <div className="instr-risk-bar-row">
-                                      <div className="instr-risk-bar-track">
-                                        <div style={{ width: `${student.risk_score}%`, height: '100%', background: barColor, borderRadius: '999px' }} />
-                                      </div>
-                                      <span className={`instr-risk-badge ${isHigh ? 'instr-risk-badge--high' : 'instr-risk-badge--medium'}`} style={badgeStyle}>{student.risk_level}</span>
-                                    </div>
-                                    {student.reasons && student.reasons.length > 0 && (
-                                      <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                                        {student.reasons.map((r, i) => (
-                                          <span key={i} className="instr-risk-reason" style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#fef9c3', color: '#854d0e', fontFamily: 'Inter,sans-serif' }}>
-                                            {r}
-                                          </span>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                  <svg className="instr-risk-chevron" viewBox="0 0 24 24" fill="none">
-                                    <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                                  </svg>
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-            )}
+            <div className="instr-progress-summary-list">
+              {courseProgress.map((item) => (
+                <Link to="/instructor/analytics" className="instr-progress-summary" key={item.course.id}>
+                  <div><strong>{item.course.code}</strong><span>{item.course.name}</span></div>
+                  <div><b>{Math.round(item.average_module_completion || 0)}%</b><span>module completion</span></div>
+                  <div><b>{item.average_assessment_performance == null ? 'No data' : `${Math.round(item.average_assessment_performance)}%`}</b><span>assessment average</span></div>
+                </Link>
+              ))}
+              {!courseProgress.length && <p className="instr-submissions-empty">Learning progress will appear after modules are published.</p>}
+            </div>
           </div>
         </div>
       </main>

@@ -11,6 +11,7 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\LearningAnalyticsController;
 use App\Models\CourseMaterial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -316,10 +317,10 @@ Route::middleware('auth:sanctum')->group(function () {
         return response()->json(['feed' => $sorted]);
     });
 
-    // --- AI / PREDICTIONS ---
-    Route::post('/ai/predict', [AiController::class, 'predict']);
-    Route::get('/ai/my-risk', [AiController::class, 'myRisk']);
-    Route::get('/ai/courses/{course}/student-risk', [AiController::class, 'courseRisk']);
+    // --- LEARNING ANALYTICS & AI SUPPORT ---
+    Route::get('/learning-analytics/student', [LearningAnalyticsController::class, 'studentOverview']);
+    Route::get('/learning-analytics/courses/{course}', [LearningAnalyticsController::class, 'courseOverview']);
+    Route::get('/learning-analytics/courses/{course}/recommendations', [LearningAnalyticsController::class, 'recommendations']);
     Route::post('/ai/recommend', [AiController::class, 'recommend']);
     Route::post('/ai/quiz-feedback', [AiController::class, 'quizFeedback']);
     Route::post('/ai/chatbot', [AiController::class, 'chatbot']);
@@ -366,33 +367,24 @@ Route::middleware('auth:sanctum')->group(function () {
         $grades = \App\Models\Grade::whereIn('course_id', $courseIds)->whereNotNull('overall_grade')->pluck('overall_grade');
         $classAverage = $grades->count() > 0 ? round($grades->avg(), 1) : null;
 
-        // At-risk students count
-        $atRiskCount = 0;
+        // Descriptive completion across published modules and active enrollments.
+        $expectedModules = 0;
+        $completedModules = 0;
         foreach ($courses as $course) {
-            $totalAssessments = \App\Models\Assessment::where('course_id', $course->id)->where('is_published', true)->count();
-            $students = $course->students()->wherePivot('status', 'active')->get();
-            foreach ($students as $student) {
-                $submissions = \App\Models\Submission::where('user_id', $student->id)
-                    ->whereHas('assessment', fn($q) => $q->where('course_id', $course->id)->where('type', 'quiz'))
-                    ->where('status', 'graded')->get();
-                $quizAvg = $submissions->count() > 0 ? $submissions->avg('percentage') : 0;
-                $submitted = \App\Models\Submission::where('user_id', $student->id)
-                    ->whereHas('assessment', fn($q) => $q->where('course_id', $course->id))
-                    ->whereIn('status', ['submitted', 'graded'])->count();
-                $submissionRate = $totalAssessments > 0 ? $submitted / $totalAssessments : 0;
-                $missedTasks = max(0, $totalAssessments - $submitted);
-                if ($quizAvg < 70 || $submissionRate < 0.6 || $missedTasks > 3) {
-                    $atRiskCount++;
-                }
-            }
+            $lessonIds = \App\Models\Lesson::where('course_id', $course->id)->where('is_published', true)->pluck('id');
+            $studentIds = $course->students()->wherePivot('status', 'active')->pluck('users.id');
+            $expectedModules += $lessonIds->count() * $studentIds->count();
+            $completedModules += \App\Models\LessonProgress::whereIn('lesson_id', $lessonIds)
+                ->whereIn('user_id', $studentIds)->where('status', 'done')->count();
         }
+        $averageModuleCompletion = $expectedModules ? round(100 * $completedModules / $expectedModules, 1) : 0;
 
         return response()->json([
             'my_courses'       => $courses->count(),
             'total_students'   => $totalStudents,
             'pending_grading'  => $pendingGrading,
             'class_average'    => $classAverage,
-            'at_risk_students' => $atRiskCount,
+            'average_module_completion' => $averageModuleCompletion,
         ]);
     });
 
@@ -439,25 +431,13 @@ Route::middleware('auth:sanctum')->group(function () {
             ->count();
         $passRate = $totalStudents > 0 ? round(($passedCount / $totalStudents) * 100) : 0;
 
-        // At-risk students for this course only
-        $totalAssessments = \App\Models\Assessment::where('course_id', $course->id)
-            ->where('is_published', true)->count();
-
-        $atRiskCount = 0;
-        foreach ($students as $student) {
-            $submissions = \App\Models\Submission::where('user_id', $student->id)
-                ->whereHas('assessment', fn($q) => $q->where('course_id', $course->id)->where('type', 'quiz'))
-                ->where('status', 'graded')->get();
-            $quizAvg = $submissions->count() > 0 ? $submissions->avg('percentage') : 0;
-            $submitted = \App\Models\Submission::where('user_id', $student->id)
-                ->whereHas('assessment', fn($q) => $q->where('course_id', $course->id))
-                ->whereIn('status', ['submitted', 'graded'])->count();
-            $submissionRate = $totalAssessments > 0 ? $submitted / $totalAssessments : 0;
-            $missedTasks = max(0, $totalAssessments - $submitted);
-            if ($quizAvg < 70 || $submissionRate < 0.6 || $missedTasks > 3) {
-                $atRiskCount++;
-            }
-        }
+        // Descriptive module completion for this course.
+        $lessonIds = \App\Models\Lesson::where('course_id', $course->id)->where('is_published', true)->pluck('id');
+        $studentIds = $students->pluck('id');
+        $expectedModules = $lessonIds->count() * $studentIds->count();
+        $completedModules = \App\Models\LessonProgress::whereIn('lesson_id', $lessonIds)
+            ->whereIn('user_id', $studentIds)->where('status', 'done')->count();
+        $moduleCompletion = $expectedModules ? round(100 * $completedModules / $expectedModules, 1) : 0;
 
         return response()->json([
             'total_students'   => $totalStudents,
@@ -467,7 +447,7 @@ Route::middleware('auth:sanctum')->group(function () {
             'exam_average'     => $examAverage,
             'activity_average' => $activityAverage,
             'pass_rate'        => $passRate,
-            'at_risk_students' => $atRiskCount,
+            'average_module_completion' => $averageModuleCompletion,
         ]);
     });
 

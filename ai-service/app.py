@@ -1,36 +1,23 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
-import joblib
-import numpy as np
 from groq import Groq, RateLimitError, APITimeoutError
 import os
 from dotenv import load_dotenv
-import warnings
 import json
 from essay_grading import (validate_rubric, validate_evaluation, request_json, generate_rubric_draft, GRADING_PROMPT)
 from chat_intents import matches_keyword, material_conversation_response, parse_scope_marker
 from material_retrieval import select_evidence, bounded_history
 from quiz_generation import generate_quiz_draft
 from retry_timing import provider_retry_after_seconds
-
-# Suppress sklearn feature name warnings
-warnings.filterwarnings("ignore", message="X does not have valid feature names")
+from performance_recommendations import PROMPT as PERFORMANCE_PROMPT, validate_recommendations
 
 load_dotenv()
 
 app = FastAPI(title="IntelliLearn AI Service")
-model = joblib.load("model.pkl")
 
 # Configure Groq — key loaded from .env
 groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-
-
-class StudentData(BaseModel):
-    quiz_avg: float
-    login_count: int
-    submission_rate: float
-    missed_tasks: int
 
 
 class RecommendRequest(BaseModel):
@@ -46,6 +33,14 @@ class ChatRequest(BaseModel):
     material_title: Optional[str] = None
 
 
+class PerformanceRecommendationRequest(BaseModel):
+    course: dict
+    summary: dict
+    modules: list
+    focus_lesson: Optional[dict] = None
+    material_excerpt: Optional[str] = None
+
+
 @app.get("/")
 def root():
     return {"message": "IntelliLearn AI Service is running"}
@@ -54,28 +49,6 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "healthy"}
-
-
-@app.post("/predict")
-def predict(data: StudentData):
-    features = np.array([[data.quiz_avg, data.login_count, data.submission_rate, data.missed_tasks]])
-    prediction = model.predict(features)[0]
-    probability = model.predict_proba(features)[0]
-    reasons = []
-    if data.quiz_avg < 70:
-        reasons.append("Low quiz performance")
-    if data.missed_tasks > 2:
-        reasons.append("Missed multiple tasks")
-    if data.submission_rate < 0.8:
-        reasons.append("Low submission rate")
-    if data.login_count < 5:
-        reasons.append("Low platform activity")
-    return {
-        "at_risk": bool(prediction),
-        "risk_probability": float(probability[1]),
-        "safe_probability": float(probability[0]),
-        "reasons": reasons
-    }
 
 
 TOPIC_RESOURCES = {
@@ -112,6 +85,29 @@ def recommend(data: RecommendRequest):
     }
 
 
+@app.post("/performance-recommendations")
+def performance_recommendations(data: PerformanceRecommendationRequest):
+    payload = data.model_dump()
+    if not isinstance(payload["modules"], list) or len(payload["modules"]) > 100:
+        raise HTTPException(status_code=422, detail="Invalid module data")
+    if len(payload.get("material_excerpt") or "") > 12000:
+        raise HTTPException(status_code=422, detail="Material excerpt is too long")
+    try:
+        draft = request_json(
+            groq_client.with_options(max_retries=0), "qwen/qwen3.8-27b",
+            PERFORMANCE_PROMPT, payload, timeout=20, max_tokens=900,
+        )
+        return validate_recommendations(draft, payload["modules"])
+    except RateLimitError as exc:
+        retry_after = provider_retry_after_seconds(exc) or 60
+        raise HTTPException(status_code=503, detail="AI recommendations are busy. Please try again shortly.",
+                            headers={"Retry-After": str(retry_after)}) from exc
+    except APITimeoutError as exc:
+        raise HTTPException(status_code=503, detail="AI recommendations timed out. Please try again.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="AI recommendations could not be validated.") from exc
+
+
 INTENTS = [
     {"keywords": ["hello", "hi", "hey", "good morning", "good afternoon", "good evening", "howdy"],
      "response": "Hello! I am your IntelliLearn course assistant. I can help you with grades, lessons, assessments, deadlines, enrollment, and course topics. What do you need help with?"},
@@ -120,13 +116,13 @@ INTENTS = [
     {"keywords": ["bye", "goodbye", "see you"],
      "response": "Goodbye! Good luck with your studies. Feel free to come back anytime!"},
     {"keywords": ["what can you do", "how do you work", "what are you", "who are you", "ai help"],
-     "response": "I am the IntelliLearn course assistant! I can help you with grades, lessons, assessments, deadlines, enrollment codes, risk status, announcements, and academic topics."},
+     "response": "I am the IntelliLearn course assistant! I can help you with grades, lessons, assessments, deadlines, enrollment codes, learning progress, announcements, and academic topics."},
     {"keywords": ["intellilearn", "platform", "lms", "what is this system", "about this app"],
      "response": "IntelliLearn is an AI-powered Learning Management System. It helps students track progress, take assessments, view lesson materials, and get personalized feedback."},
     {"keywords": ["grade", "score", "result", "mark", "gpa", "passing", "failed", "passed", "my grade"],
      "response": "You can view your grades by going to your course page and checking the Grades section. Your instructor computes grades based on quizzes, exams, activities, and recitations."},
     {"keywords": ["quiz", "assessment", "exam", "long exam", "recitation", "take a test", "take a quiz"],
-     "response": "Quizzes and assessments are listed under each course. Click on a course, then go to the Assessments tab to see available items."},
+     "response": "Assessments are organized inside their related lesson. Open a course, choose a lesson, then select its assessment."},
     {"keywords": ["lesson", "module", "view lesson"],
      "response": "Lesson materials are available inside each course under the Lessons tab. Click on the lesson title to open it."},
     {"keywords": ["material", "file", "pdf", "download", "resource", "attachment"],
@@ -141,8 +137,8 @@ INTENTS = [
      "response": "To change your password, go to the Profile page in the sidebar. If you forgot your password, use the Forgot Password link on the login page."},
     {"keywords": ["profile", "account", "update profile", "edit profile", "my account"],
      "response": "You can update your profile information from the Profile page in the sidebar."},
-    {"keywords": ["at risk", "risk status", "am i at risk", "risk check", "struggling"],
-     "response": "Your risk status is based on your quiz average, login activity, submission rate, and missed tasks. Go to the Risk Check page in the sidebar to see your current status."},
+    {"keywords": ["learning analytics", "progress", "module progress", "performance", "struggling"],
+     "response": "Open Learning Analytics from the sidebar to view module completion, assessment performance, login activity, and your personalized improvement plan."},
     {"keywords": ["announcement", "notice", "posted by instructor"],
      "response": "Course announcements are posted by your instructor under the Announcements tab inside each course."},
     {"keywords": ["what is python", "python language", "python programming", "learn python", "python basics"],

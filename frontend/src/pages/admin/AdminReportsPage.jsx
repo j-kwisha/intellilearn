@@ -5,8 +5,7 @@ import './AdminReportsPage.css';
 
 const emptyFilters = { course_id: '', instructor_id: '', from: '', to: '' };
 const percent = value => value === null ? '—' : `${Number(value).toFixed(1)}%`;
-const riskLabels = { at_risk: 'At risk', not_at_risk: 'Not flagged by AI', insufficient_data: 'Insufficient data',
-  unavailable: 'AI unavailable', not_requested: 'Checking AI…' };
+
 
 function ReportTable({ headings, children, empty, columns }) {
   return <div className="adm-table-wrap"><table className="adm-courses-table">
@@ -20,7 +19,6 @@ export default function AdminReportsPage() {
   const [filters, setFilters] = useState(emptyFilters);
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [riskLoading, setRiskLoading] = useState(false);
   const [error, setError] = useState('');
   const [filterError, setFilterError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -32,7 +30,6 @@ export default function AdminReportsPage() {
     const controller = new AbortController();
     async function load() {
       setLoading(true);
-      setRiskLoading(false);
       setError('');
       const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
       try {
@@ -40,18 +37,6 @@ export default function AdminReportsPage() {
         if (controller.signal.aborted) return;
         setReport(response.data);
         setLoading(false);
-        if (!response.data.students.some(s => s.risk_status === 'not_requested')) return;
-        setRiskLoading(true);
-        try {
-          const risk = await api.get('/admin/reports', { params: { ...params, include_risk: 1 }, signal: controller.signal });
-          if (!controller.signal.aborted) setReport(risk.data);
-        } catch {
-          if (!controller.signal.aborted) setReport(current => ({ ...current,
-            students: current.students.map(s => s.risk_status === 'not_requested' ? { ...s, risk_status: 'unavailable' } : s),
-          }));
-        } finally {
-          if (!controller.signal.aborted) setRiskLoading(false);
-        }
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err.response?.status === 422 ? 'The report filters are invalid. Check the course, instructor and dates.' : 'Could not load reports. Please retry.');
@@ -83,9 +68,8 @@ export default function AdminReportsPage() {
   }
 
   const students = (report?.students || []).filter(s =>
-    (showAll || s.attention_reasons.length > 0 || s.risk_status === 'at_risk') &&
+    (showAll || s.attention_reasons.length > 0) &&
     `${s.student_name} ${s.email} ${s.course_name}`.toLowerCase().includes(search.toLowerCase()));
-  const unavailable = report?.students.filter(s => s.risk_status === 'unavailable').length || 0;
 
   return <div className="admin-reports">
     <div className="report-heading"><div>
@@ -93,7 +77,7 @@ export default function AdminReportsPage() {
       <p>Course performance, student support and grading progress across IntelliLearn.</p>
     </div><div className="report-actions report-no-print">
       <button type="button" onClick={() => setRevision(v => v + 1)} disabled={loading}>Refresh</button>
-      <button type="button" onClick={() => window.print()} disabled={loading || !report || !!error || riskLoading}>Print report</button>
+      <button type="button" onClick={() => window.print()} disabled={loading || !report || !!error}>Print report</button>
     </div></div>
 
     <form className="report-filters report-no-print" onSubmit={applyFilters}>
@@ -127,7 +111,7 @@ export default function AdminReportsPage() {
         <label>CSV report<select value={exportSection} onChange={e => setExportSection(e.target.value)}>
           <option value="courses">Course comparisons</option><option value="students">All student/course results</option><option value="summary">Overview and grading</option>
         </select></label>
-        <button onClick={exportReport} disabled={riskLoading}>Export CSV</button>
+        <button onClick={exportReport}>Export CSV</button>
       </div>
       <section className="adm-courses-panel report-panel">
         <div className="adm-panel-header"><h3 className="adm-panel-title">Course comparison</h3></div>
@@ -145,15 +129,11 @@ export default function AdminReportsPage() {
           <label>Find student or course<input type="search" value={search} placeholder="Name, email or course" onChange={e => setSearch(e.target.value)} /></label>
           <label className="report-checkbox"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show all student/course results</label>
         </div>
-        <p className="report-meta">{showAll ? 'All results' : 'Students with a score below 70%, an overdue missing submission, or an AI risk flag'} · {students.length} student/course records{search && ` · Search: ${search}`}</p>
-        {riskLoading && <p role="status" className="report-meta">Checking AI risk predictions… Stored scores remain available.</p>}
-        {!!unavailable && <p className="report-warning" role="status">AI predictions unavailable for {unavailable} student/course records. View all results to see their status. Stored scores and overdue counts are still shown.</p>}
-        <ReportTable headings={['Student', 'Course', 'Average score', 'Overdue missing', 'AI risk', 'Reasons']} columns={6} empty={!students.length}>
+        <p className="report-meta">{showAll ? 'All results' : 'Students with a score below 70% or an overdue missing submission'} · {students.length} student/course records{search && ` · Search: ${search}`}</p>
+        <ReportTable headings={['Student', 'Course', 'Average score', 'Overdue missing', 'Reasons']} columns={5} empty={!students.length}>
           {students.map(s => <tr key={`${s.course_id}-${s.student_id}`}>
             <td><strong>{s.student_name}</strong><small>{s.email}</small></td><td>{s.course_name}</td><td>{percent(s.average_score)}</td>
-            <td>{s.missed_assessments}</td><td><span className={`report-risk report-risk--${s.risk_status}`}>{riskLabels[s.risk_status]}</span>
-              {s.risk_probability !== null && <small>{percent(s.risk_probability)} probability</small>}</td>
-            <td>{[...s.attention_reasons, ...s.risk_reasons].join('; ') || '—'}</td>
+            <td>{s.missed_assessments}</td><td>{s.attention_reasons.join('; ') || '?'}</td>
           </tr>)}
         </ReportTable>
       </section>
@@ -172,7 +152,7 @@ export default function AdminReportsPage() {
         Missing submissions count only deadlines that have passed since enrollment.
         Date filters select assessment deadlines in UTC; undated assessments are excluded when a date filter is applied.
         Grading counts include submitted attempts, including retakes. Teacher overrides are counted separately from current AI grades.
-        AI activity uses distinct submission days as a proxy, not actual login counts; successful predictions may be cached for five minutes.</p>
+        Learning analytics use recorded module completion, graded assessment results, and successful login events.</p>
     </>}
   </div>;
 }

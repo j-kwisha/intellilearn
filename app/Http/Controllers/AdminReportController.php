@@ -17,9 +17,8 @@ class AdminReportController extends Controller
             'instructor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'instructor')],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
-            'include_risk' => ['sometimes', 'boolean'],
         ]);
 
-        return response()->json($reports->build($filters, $request->boolean('include_risk')));
+        return response()->json($reports->build($filters));
     }
 }

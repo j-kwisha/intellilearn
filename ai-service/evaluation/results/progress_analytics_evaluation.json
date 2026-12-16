@@ -1,0 +1,49 @@
+{
+  "method": "descriptive learning analytics and transparent recommendation triggers",
+  "predictive_claim": false,
+  "calculation_cases": 4,
+  "calculation_exact_agreement": 1.0,
+  "calculation_results": [
+    {
+      "case": "new student",
+      "completion_expected": 0,
+      "completion_actual": 0.0,
+      "assessment_expected": null,
+      "assessment_actual": null,
+      "passed": true
+    },
+    {
+      "case": "partial progress",
+      "completion_expected": 33.33,
+      "completion_actual": 33.33,
+      "assessment_expected": 75,
+      "assessment_actual": 75.0,
+      "passed": true
+    },
+    {
+      "case": "complete course",
+      "completion_expected": 100,
+      "completion_actual": 100.0,
+      "assessment_expected": 90,
+      "assessment_actual": 90.0,
+      "passed": true
+    },
+    {
+      "case": "completion without assessment",
+      "completion_expected": 50,
+      "completion_actual": 50.0,
+      "assessment_expected": null,
+      "assessment_actual": null,
+      "passed": true
+    }
+  ],
+  "recommendation_trigger_metrics": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 4,
+    "fp": 0,
+    "fn": 0
+  },
+  "note": "These controlled cases verify implementation correctness; they are not evidence of student-outcome prediction accuracy."
+}

@@ -7,7 +7,6 @@ import ThemeSwitch from '../shared/ThemeSwitch';
 import useSiteTheme from '../../hooks/useSiteTheme';
 import useStudentNotifications from '../../hooks/useStudentNotifications';
 import { notificationId, notificationPath } from '../../services/studentNotifications';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import MenuIcon from '@mui/icons-material/Menu';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import LogoutIcon from '@mui/icons-material/Logout';
@@ -33,7 +32,7 @@ const navItems = {
     { label: 'Courses',    path: '/student/courses',     icon: <MenuBookIcon fontSize="small" /> },
     { label: 'Grades',     path: '/student/grades',      icon: <SchoolIcon fontSize="small" /> },
     { label: 'Calendar',   path: '/student/calendar',    icon: <CalendarMonthIcon fontSize="small" /> },
-    { label: 'Risk Check', path: '/student/risk-check',  icon: <WarningAmberIcon fontSize="small" /> },
+    { label: 'Learning Analytics', path: '/student/analytics', icon: <BarChartIcon fontSize="small" /> },
     { label: 'Profile',    path: '/student/profile',     icon: <PersonIcon fontSize="small" /> },
   ],
   instructor: [
@@ -41,6 +40,7 @@ const navItems = {
     { label: 'Courses', path: '/instructor/courses', icon: <MenuBookIcon fontSize="small" /> },
     { label: 'Students', path: '/instructor/students', icon: <GroupIcon fontSize="small" /> },
     { label: 'Grading', path: '/instructor/grading', icon: <SchoolIcon fontSize="small" /> },
+    { label: 'Analytics', path: '/instructor/analytics', icon: <BarChartIcon fontSize="small" /> },
     { label: 'Profile', path: '/instructor/profile', icon: <PersonIcon fontSize="small" /> },
   ],
   admin: [

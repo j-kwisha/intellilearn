@@ -27,7 +27,7 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 const features = [
   { img: imgLearningPath, icon: <RouteIcon sx={{ fontSize:22, color:'#fff' }} />, title: 'Personalized Learning Path', desc: 'The system analyzes your quiz results and automatically recommends materials to help you improve on weak areas.' },
   { img: imgFeedback,     icon: <ChatBubbleOutlineIcon sx={{ fontSize:22, color:'#fff' }} />, title: 'Instant Feedback System', desc: 'Quizzes and essays are checked automatically using AI, giving immediate feedback to guide your learning.' },
-  { img: imgAnalytics,    icon: <BarChartIcon sx={{ fontSize:22, color:'#fff' }} />, title: 'Predictive Analytics', desc: 'The system detects students at risk based on performance and activity, helping instructors take early action.' },
+  { img: imgAnalytics,    icon: <BarChartIcon sx={{ fontSize:22, color:'#fff' }} />, title: 'Learning Analytics', desc: 'Track module completion, assessment performance, and activity with clear progress indicators.' },
   { img: imgChatbot,      icon: <SmartToyIcon sx={{ fontSize:22, color:'#fff' }} />, title: 'AI Chatbot Assistant', desc: 'Ask questions anytime. The AI chatbot provides answers based on course content even outside class hours.' },
   { img: imgLMS,          icon: <SchoolIcon sx={{ fontSize:22, color:'#fff' }} />, title: 'Complete LMS Tools', desc: 'Everything in one platform. (Course management, Assignments & quizzes, Progress tracking, Announcements)' },
 ];
