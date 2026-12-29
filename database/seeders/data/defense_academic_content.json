@@ -1,0 +1,2100 @@
+{
+  "version": 1,
+  "generated_for": "IntelliLearn title-defense course dataset",
+  "courses": [
+    {
+      "code": "DEF-IT411",
+      "title": "Advanced Web Systems",
+      "instructor": "Elena Marquez",
+      "lessons": [
+        {
+          "title": "Modern Web Architecture",
+          "topic": "Web architecture",
+          "description": "Understand how browsers, APIs, servers, and data stores cooperate in a modern web application.",
+          "modules": [
+            {
+              "title": "Client-Server and Layered Architecture",
+              "summary": "A web system divides responsibilities between a client, an application service, and a data layer.",
+              "objectives": [
+                "Explain the purpose of client-server and layered architecture.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "The presentation layer handles interaction and display.",
+                "The application layer applies business rules and authorization.",
+                "The data layer stores persistent records.",
+                "Clear interfaces reduce coupling between layers."
+              ],
+              "example": "A course page asks an API for data. The service verifies enrollment, reads the database, and returns JSON for the interface.",
+              "practice": "Draw a three-layer enrollment feature and label validation, authorization, and persistence.",
+              "key_terms": [
+                "client",
+                "server",
+                "API",
+                "separation of concerns",
+                "data layer"
+              ],
+              "quick_check": [
+                "What is the main purpose of client-server and layered architecture?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "REST APIs and the HTTP Lifecycle",
+              "summary": "HTTP provides a standard request-response model for communication between web clients and services.",
+              "objectives": [
+                "Explain the purpose of rest apis and the http lifecycle.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "GET reads a resource; POST starts or creates an operation.",
+                "PATCH updates data and DELETE removes it.",
+                "Status codes communicate success and failure.",
+                "JSON is a common API representation."
+              ],
+              "example": "POST /api/courses/15/enroll may return 201, 403, or 422 depending on the result.",
+              "practice": "Design an endpoint, request body, and three responses for submitting a quiz attempt.",
+              "key_terms": [
+                "HTTP",
+                "request",
+                "response",
+                "status code",
+                "REST"
+              ],
+              "quick_check": [
+                "What is the main purpose of rest apis and the http lifecycle?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Sessions, Tokens, and Authentication",
+              "summary": "Authentication proves identity, while authorization decides what an authenticated user may do.",
+              "objectives": [
+                "Explain the purpose of sessions, tokens, and authentication.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Passwords must be hashed before storage.",
+                "A session or token identifies later requests.",
+                "Every protected resource needs authorization.",
+                "Logout should revoke the active session or token."
+              ],
+              "example": "An instructor token may edit only courses owned by that instructor.",
+              "practice": "List the checks required before an instructor can delete a saved question.",
+              "key_terms": [
+                "authentication",
+                "authorization",
+                "token",
+                "password hash",
+                "least privilege"
+              ],
+              "quick_check": [
+                "What is the main purpose of sessions, tokens, and authentication?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Secure, Accessible, and Responsive Interfaces",
+          "topic": "Web quality",
+          "description": "Build interfaces that protect data, support assistive technology, and adapt across screen sizes.",
+          "modules": [
+            {
+              "title": "Semantic HTML and Accessibility",
+              "summary": "Semantic structure gives content meaning and supports keyboard and assistive-technology users.",
+              "objectives": [
+                "Explain the purpose of semantic html and accessibility.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Use a logical heading hierarchy.",
+                "Every input needs an accessible label.",
+                "Controls need keyboard access and visible focus.",
+                "Text and icons need sufficient contrast."
+              ],
+              "example": "A login form uses connected labels, an error alert, and a visible focus outline.",
+              "practice": "Audit a course form for labels, focus order, error messaging, and contrast.",
+              "key_terms": [
+                "semantic HTML",
+                "accessible name",
+                "focus order",
+                "contrast",
+                "ARIA"
+              ],
+              "quick_check": [
+                "What is the main purpose of semantic html and accessibility?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Validation, Authorization, and Safe Errors",
+              "summary": "Reliable systems validate untrusted input and return useful errors without exposing sensitive internals.",
+              "objectives": [
+                "Explain the purpose of validation, authorization, and safe errors.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Client validation improves speed but can be bypassed.",
+                "Server validation is authoritative.",
+                "Ownership checks prevent unauthorized resource access.",
+                "Production errors should omit secrets and stack traces."
+              ],
+              "example": "A course update validates input and verifies that the signed-in instructor owns the course.",
+              "practice": "Create a validation and authorization checklist for uploading a lesson PDF.",
+              "key_terms": [
+                "input validation",
+                "ownership",
+                "authorization",
+                "422 response",
+                "safe error"
+              ],
+              "quick_check": [
+                "What is the main purpose of validation, authorization, and safe errors?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Responsive Design and Web Performance",
+              "summary": "Responsive interfaces adapt layout while performance work reduces unnecessary waiting.",
+              "objectives": [
+                "Explain the purpose of responsive design and web performance.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Flexbox and grid support adaptable layouts.",
+                "Images should be compressed and correctly sized.",
+                "Large bundles can load only when needed.",
+                "Loading, empty, success, and error states should be explicit."
+              ],
+              "example": "A grading page stacks cards on small screens and lazy-loads export code only when requested.",
+              "practice": "Sketch desktop and mobile grading layouts and identify two assets to optimize.",
+              "key_terms": [
+                "responsive design",
+                "media query",
+                "lazy loading",
+                "bundle size",
+                "loading state"
+              ],
+              "quick_check": [
+                "What is the main purpose of responsive design and web performance?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Deployment, Reliability, and Operations",
+          "topic": "Web operations",
+          "description": "Move a web application safely from source control into a monitored production environment.",
+          "modules": [
+            {
+              "title": "Version Control and Continuous Delivery",
+              "summary": "A controlled Git and deployment workflow makes changes reviewable, repeatable, and reversible.",
+              "objectives": [
+                "Explain the purpose of version control and continuous delivery.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "A commit records a coherent change.",
+                "A branch isolates work until review.",
+                "Continuous integration runs checks consistently.",
+                "A release should identify its source revision and rollback path."
+              ],
+              "example": "A presentation branch passes frontend and backend checks before Vercel and Railway deploy it.",
+              "practice": "Design a release checklist for a quiz-grading change.",
+              "key_terms": [
+                "Git",
+                "commit",
+                "branch",
+                "continuous integration",
+                "rollback"
+              ],
+              "quick_check": [
+                "What is the main purpose of version control and continuous delivery?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Environment Configuration and Secret Management",
+              "summary": "Configuration separates deployment-specific values from application code.",
+              "objectives": [
+                "Explain the purpose of environment configuration and secret management.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Database passwords and API keys are secrets.",
+                "Secrets should not be committed.",
+                "Environments can use different URLs and credentials.",
+                "Rotation replaces a compromised credential."
+              ],
+              "example": "The frontend API URL is public configuration, while provider keys stay in platform environment variables.",
+              "practice": "Classify application settings as public configuration or secret and plan one rotation.",
+              "key_terms": [
+                "environment variable",
+                "secret",
+                "configuration",
+                "rotation",
+                "least exposure"
+              ],
+              "quick_check": [
+                "What is the main purpose of environment configuration and secret management?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Monitoring, Backups, and Recovery",
+              "summary": "Reliability depends on observing failures and being able to restore service and data.",
+              "objectives": [
+                "Explain the purpose of monitoring, backups, and recovery.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Health checks confirm service response.",
+                "Structured logs add context without exposing secrets.",
+                "Backups matter only when restoration is tested.",
+                "Incident records capture impact, cause, correction, and prevention."
+              ],
+              "example": "A failed reminder job is investigated through logs, configuration checks, and a controlled manual run.",
+              "practice": "Write a response plan for a deployment that leaves the API unavailable.",
+              "key_terms": [
+                "health check",
+                "structured log",
+                "backup",
+                "restore test",
+                "incident response"
+              ],
+              "quick_check": [
+                "What is the main purpose of monitoring, backups, and recovery?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "title": "Architecture Fundamentals Quiz",
+          "type": "quiz",
+          "topic": "Web architecture",
+          "lesson_order": 1,
+          "due_days": 7,
+          "description": "Check understanding of layers, APIs, HTTP, and identity.",
+          "max_attempts": 2,
+          "time_limit_minutes": 20,
+          "passing_score": 60,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which layer should enforce the rule that only enrolled students may open a course?",
+              "options": [
+                "Presentation layer",
+                "Application layer",
+                "CSS layer",
+                "Browser cache"
+              ],
+              "answer": "Application layer",
+              "points": 4
+            },
+            {
+              "type": "multiple_choice",
+              "text": "Which HTTP method normally retrieves a resource?",
+              "options": [
+                "GET",
+                "POST",
+                "PATCH",
+                "DELETE"
+              ],
+              "answer": "GET",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "A browser should connect directly to the production database to reduce API latency.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "A 422 response can indicate that submitted data failed validation.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "True",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "What term describes proving the identity of a user?",
+              "answer": "Authentication",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Secure Interface Application Quiz",
+          "type": "quiz",
+          "topic": "Web quality",
+          "lesson_order": 2,
+          "due_days": 14,
+          "description": "Apply accessibility, validation, authorization, responsive design, and performance concepts.",
+          "max_attempts": 2,
+          "time_limit_minutes": 25,
+          "passing_score": 65,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which element gives an input its accessible name?",
+              "options": [
+                "A connected label",
+                "A background image",
+                "A border",
+                "A placeholder only"
+              ],
+              "answer": "A connected label",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "Client-side validation alone is sufficient to protect server data.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "Which response code commonly means an authenticated user is not allowed to perform an action?",
+              "answer": "403",
+              "points": 4
+            },
+            {
+              "type": "matching",
+              "text": "Match each quality practice to its purpose.",
+              "pairs": [
+                {
+                  "left": "Visible focus",
+                  "right": "Shows keyboard location"
+                },
+                {
+                  "left": "Server validation",
+                  "right": "Rejects invalid requests"
+                },
+                {
+                  "left": "Code splitting",
+                  "right": "Reduces initial JavaScript work"
+                }
+              ],
+              "points": 4
+            },
+            {
+              "type": "enumeration",
+              "text": "List three explicit interface states discussed in the module.",
+              "answer": "loading\nempty\nerror",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Advanced Web Systems Midterm Examination",
+          "type": "long_exam",
+          "topic": "Web architecture and operations",
+          "lesson_order": 3,
+          "due_days": 28,
+          "description": "Integrate architecture, security, accessibility, deployment, and reliability knowledge.",
+          "max_attempts": 1,
+          "time_limit_minutes": 70,
+          "passing_score": 70,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Where should a production API key be stored?",
+              "options": [
+                "Platform environment variables",
+                "A public JavaScript file",
+                "A committed README",
+                "A URL query string"
+              ],
+              "answer": "Platform environment variables",
+              "points": 10
+            },
+            {
+              "type": "multiple_choice",
+              "text": "Which practice makes a release reversible?",
+              "options": [
+                "A tested rollback plan",
+                "Removing logs",
+                "Sharing one password",
+                "Skipping version control"
+              ],
+              "answer": "A tested rollback plan",
+              "points": 10
+            },
+            {
+              "type": "true_false",
+              "text": "A backup is fully trustworthy even when restoration has never been tested.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 10
+            },
+            {
+              "type": "short_answer",
+              "text": "What practice runs builds and tests automatically for a source change?",
+              "answer": "Continuous integration",
+              "points": 10
+            },
+            {
+              "type": "matching",
+              "text": "Match each operational term to its meaning.",
+              "pairs": [
+                {
+                  "left": "Health check",
+                  "right": "Confirms service response"
+                },
+                {
+                  "left": "Rotation",
+                  "right": "Replaces a credential"
+                },
+                {
+                  "left": "Rollback",
+                  "right": "Restores a previous release"
+                }
+              ],
+              "points": 10
+            },
+            {
+              "type": "enumeration",
+              "text": "List the three main layers of the course architecture.",
+              "answer": "presentation layer\napplication layer\ndata layer",
+              "points": 10
+            }
+          ]
+        },
+        {
+          "title": "Web Application Reliability Audit",
+          "type": "individual_activity",
+          "topic": "Web operations",
+          "lesson_order": 3,
+          "due_days": 35,
+          "description": "Audit a small web application or prototype and propose improvements for security, accessibility, responsiveness, and reliability.",
+          "max_attempts": 1,
+          "time_limit_minutes": null,
+          "passing_score": 60,
+          "total_points": 50,
+          "questions": [],
+          "assignment": {
+            "overview": "Audit a small web application or prototype and propose improvements for security, accessibility, responsiveness, and reliability.",
+            "tasks": [
+              "Map one request across client, API, and database.",
+              "Identify two security or authorization risks.",
+              "Identify two accessibility or responsive-design issues.",
+              "Propose deployment, monitoring, and rollback checks."
+            ],
+            "deliverables": [
+              "A PDF or DOCX report of 3-5 pages.",
+              "One annotated architecture diagram.",
+              "A prioritized improvement table with verification methods."
+            ],
+            "criteria": [
+              "Technical accuracy - 20 points",
+              "Evidence and analysis - 15 points",
+              "Feasible recommendations - 10 points",
+              "Clarity - 5 points"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "DEF-IT412",
+      "title": "Applied Data Analytics",
+      "instructor": "Rafael Dominguez",
+      "lessons": [
+        {
+          "title": "Data Preparation Foundations",
+          "topic": "Data preparation",
+          "description": "Turn a practical question into a trustworthy and analysis-ready dataset.",
+          "modules": [
+            {
+              "title": "Questions, Variables, and Measurement",
+              "summary": "Good analysis begins with a precise question and variables that measure the intended concept.",
+              "objectives": [
+                "Explain the purpose of questions, variables, and measurement.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "The unit of analysis identifies what each row represents.",
+                "Categorical variables describe groups.",
+                "Numerical variables represent counts or measurements.",
+                "A target variable is the outcome to explain or predict."
+              ],
+              "example": "One row may represent one student-course enrollment with scores, activity, submissions, and a risk label.",
+              "practice": "Define the unit, target, and four predictors for late-submission analysis.",
+              "key_terms": [
+                "unit of analysis",
+                "variable",
+                "categorical",
+                "numerical",
+                "target"
+              ],
+              "quick_check": [
+                "What is the main purpose of questions, variables, and measurement?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Cleaning Missing, Duplicate, and Invalid Data",
+              "summary": "Cleaning detects and documents records that would distort analysis.",
+              "objectives": [
+                "Explain the purpose of cleaning missing, duplicate, and invalid data.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Missing values need reasoned treatment.",
+                "Duplicate detection depends on meaningful keys.",
+                "Range and format checks reveal invalid values.",
+                "Transformations should be reproducible."
+              ],
+              "example": "A submission rate must be from 0 to 100, and a negative missed-task count is invalid.",
+              "practice": "Write cleaning rules for five student-performance fields.",
+              "key_terms": [
+                "missing value",
+                "duplicate",
+                "validation rule",
+                "outlier",
+                "audit trail"
+              ],
+              "quick_check": [
+                "What is the main purpose of cleaning missing, duplicate, and invalid data?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Ethics, Privacy, and Data Governance",
+              "summary": "Responsible analytics limits data collection, access, retention, and interpretation.",
+              "objectives": [
+                "Explain the purpose of ethics, privacy, and data governance.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Collect only data required for the purpose.",
+                "Sensitive attributes need stronger protection.",
+                "Access should follow role and purpose.",
+                "Model results do not remove human responsibility."
+              ],
+              "example": "A risk dashboard shows learning indicators to authorized instructors without exposing unrelated private details.",
+              "practice": "Create a governance checklist for a student-support dataset.",
+              "key_terms": [
+                "data minimization",
+                "privacy",
+                "fairness",
+                "retention",
+                "governance"
+              ],
+              "quick_check": [
+                "What is the main purpose of ethics, privacy, and data governance?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Exploratory and Statistical Analysis",
+          "topic": "Exploratory analysis",
+          "description": "Summarize distributions, compare groups, and communicate patterns without overstating conclusions.",
+          "modules": [
+            {
+              "title": "Descriptive Statistics and Distributions",
+              "summary": "Statistics condense data while distributions reveal shape and variability.",
+              "objectives": [
+                "Explain the purpose of descriptive statistics and distributions.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Mean uses every value but is sensitive to extremes.",
+                "Median resists extreme values.",
+                "Range and standard deviation describe spread.",
+                "A histogram reveals clusters and skew."
+              ],
+              "example": "When two quiz scores are extremely low, median may represent a typical score better than mean alone.",
+              "practice": "Compare mean and median for a score list and justify the better summary.",
+              "key_terms": [
+                "mean",
+                "median",
+                "standard deviation",
+                "distribution",
+                "skew"
+              ],
+              "quick_check": [
+                "What is the main purpose of descriptive statistics and distributions?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Visualization and Honest Communication",
+              "summary": "A chart should match the question and show data without misleading scale or decoration.",
+              "objectives": [
+                "Explain the purpose of visualization and honest communication.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Bar charts compare categories.",
+                "Line charts show change over time.",
+                "Scatter plots show numerical relationships.",
+                "Truncated axes can exaggerate differences."
+              ],
+              "example": "A line chart shows weekly submission rate and labels units and sample size.",
+              "practice": "Redesign a misleading chart and write a two-sentence interpretation with a limitation.",
+              "key_terms": [
+                "bar chart",
+                "line chart",
+                "scatter plot",
+                "axis",
+                "visual integrity"
+              ],
+              "quick_check": [
+                "What is the main purpose of visualization and honest communication?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Correlation, Outliers, and Cautious Interpretation",
+              "summary": "Observed relationships require investigation before causal claims.",
+              "objectives": [
+                "Explain the purpose of correlation, outliers, and cautious interpretation.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Positive correlation means variables tend to increase together.",
+                "An outlier may be an error or a meaningful case.",
+                "A third variable can influence both measures.",
+                "Association alone does not prove cause."
+              ],
+              "example": "Active days may correlate with score, while prior knowledge may influence both.",
+              "practice": "List three alternative explanations for a correlation between attendance and score.",
+              "key_terms": [
+                "correlation",
+                "causation",
+                "outlier",
+                "confounder",
+                "association"
+              ],
+              "quick_check": [
+                "What is the main purpose of correlation, outliers, and cautious interpretation?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Predictive Analytics Workflow",
+          "topic": "Predictive modeling",
+          "description": "Train, evaluate, interpret, and monitor a classifier using defensible evidence.",
+          "modules": [
+            {
+              "title": "Training, Validation, and Data Leakage",
+              "summary": "Evaluation must use data that was not used to fit the model.",
+              "objectives": [
+                "Explain the purpose of training, validation, and data leakage.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Training data fits model parameters.",
+                "Test data estimates unseen performance.",
+                "Leakage creates unrealistically high results.",
+                "Cross-validation repeats training across folds."
+              ],
+              "example": "A risk model must not use future assessment outcomes as predictors.",
+              "practice": "Review a feature list and flag fields that leak future information.",
+              "key_terms": [
+                "training set",
+                "test set",
+                "cross-validation",
+                "data leakage",
+                "generalization"
+              ],
+              "quick_check": [
+                "What is the main purpose of training, validation, and data leakage?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Confusion Matrix, Precision, Recall, and F1",
+              "summary": "Classification metrics describe different correct and incorrect predictions.",
+              "objectives": [
+                "Explain the purpose of confusion matrix, precision, recall, and f1.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Precision measures correct positives among predicted positives.",
+                "Recall measures found positives among actual positives.",
+                "F1 balances precision and recall.",
+                "Accuracy can hide poor minority-class performance."
+              ],
+              "example": "A false negative misses a student who needs help; a false positive requests an extra review.",
+              "practice": "Compute precision, recall, and F1 from a confusion matrix.",
+              "key_terms": [
+                "confusion matrix",
+                "precision",
+                "recall",
+                "F1 score",
+                "false negative"
+              ],
+              "quick_check": [
+                "What is the main purpose of confusion matrix, precision, recall, and f1?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Interpretation, Limits, and Monitoring",
+              "summary": "A model result needs its dataset, uncertainty, limitations, and monitoring plan.",
+              "objectives": [
+                "Explain the purpose of interpretation, limits, and monitoring.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Feature importance does not prove causation.",
+                "Small datasets produce unstable estimates.",
+                "Performance can change after deployment.",
+                "Human review remains part of responsible intervention."
+              ],
+              "example": "A 20-record pilot demonstrates workflow but cannot establish broad reliability.",
+              "practice": "Write a results paragraph that reports strong pilot metrics without universal claims.",
+              "key_terms": [
+                "feature importance",
+                "pilot study",
+                "uncertainty",
+                "model drift",
+                "human review"
+              ],
+              "quick_check": [
+                "What is the main purpose of interpretation, limits, and monitoring?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "title": "Data Preparation Fundamentals Quiz",
+          "type": "quiz",
+          "topic": "Data preparation",
+          "lesson_order": 1,
+          "due_days": 7,
+          "description": "Check understanding of variables, cleaning, privacy, and governance.",
+          "max_attempts": 2,
+          "time_limit_minutes": 20,
+          "passing_score": 60,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "What does one row represent in a well-defined dataset?",
+              "options": [
+                "The unit of analysis",
+                "Every possible variable",
+                "A chart title",
+                "The algorithm"
+              ],
+              "answer": "The unit of analysis",
+              "points": 4
+            },
+            {
+              "type": "multiple_choice",
+              "text": "Which variable type represents a measured quantity?",
+              "options": [
+                "Numerical",
+                "Categorical only",
+                "Identifier only",
+                "Narrative only"
+              ],
+              "answer": "Numerical",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "All rows with missing values should always be deleted.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "A submission rate of 140 percent should be flagged by a range rule.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "True",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "What principle means collecting only data needed for the stated purpose?",
+              "answer": "Data minimization",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Exploratory Analysis Application Quiz",
+          "type": "quiz",
+          "topic": "Exploratory analysis",
+          "lesson_order": 2,
+          "due_days": 14,
+          "description": "Apply descriptive statistics, visualization, and cautious interpretation.",
+          "max_attempts": 2,
+          "time_limit_minutes": 25,
+          "passing_score": 65,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which statistic is generally more resistant to extreme values?",
+              "options": [
+                "Median",
+                "Mean",
+                "Range",
+                "Total"
+              ],
+              "answer": "Median",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "A truncated vertical axis can exaggerate a small difference.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "True",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "Which chart commonly shows a relationship between two numerical variables?",
+              "answer": "Scatter plot",
+              "points": 4
+            },
+            {
+              "type": "matching",
+              "text": "Match each chart to its main purpose.",
+              "pairs": [
+                {
+                  "left": "Bar chart",
+                  "right": "Compare categories"
+                },
+                {
+                  "left": "Line chart",
+                  "right": "Show change over time"
+                },
+                {
+                  "left": "Histogram",
+                  "right": "Show a distribution"
+                }
+              ],
+              "points": 4
+            },
+            {
+              "type": "enumeration",
+              "text": "List three measures used to describe a distribution.",
+              "answer": "mean\nmedian\nstandard deviation",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Applied Data Analytics Midterm Examination",
+          "type": "long_exam",
+          "topic": "Predictive modeling",
+          "lesson_order": 3,
+          "due_days": 28,
+          "description": "Integrate preparation, exploration, metrics, and responsible interpretation.",
+          "max_attempts": 1,
+          "time_limit_minutes": 70,
+          "passing_score": 70,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which data should estimate performance on unseen cases?",
+              "options": [
+                "Test data",
+                "Training data only",
+                "Duplicate data",
+                "Leaked target data"
+              ],
+              "answer": "Test data",
+              "points": 10
+            },
+            {
+              "type": "multiple_choice",
+              "text": "Which metric asks how many actual positive cases were identified?",
+              "options": [
+                "Recall",
+                "Precision",
+                "Mean",
+                "Range"
+              ],
+              "answer": "Recall",
+              "points": 10
+            },
+            {
+              "type": "true_false",
+              "text": "Feature importance proves that a predictor causes the target outcome.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 10
+            },
+            {
+              "type": "short_answer",
+              "text": "What problem occurs when future information enters model training?",
+              "answer": "Data leakage",
+              "points": 10
+            },
+            {
+              "type": "matching",
+              "text": "Match each metric to its interpretation.",
+              "pairs": [
+                {
+                  "left": "Precision",
+                  "right": "Correct positives among predicted positives"
+                },
+                {
+                  "left": "Recall",
+                  "right": "Found positives among actual positives"
+                },
+                {
+                  "left": "F1 score",
+                  "right": "Balance of precision and recall"
+                }
+              ],
+              "points": 10
+            },
+            {
+              "type": "enumeration",
+              "text": "List the four cells of a binary confusion matrix.",
+              "answer": "true positive\nfalse positive\ntrue negative\nfalse negative",
+              "points": 10
+            }
+          ]
+        },
+        {
+          "title": "Student Performance Analytics Report",
+          "type": "individual_activity",
+          "topic": "Predictive modeling",
+          "lesson_order": 3,
+          "due_days": 35,
+          "description": "Analyze a small student-performance dataset and communicate findings without overstating what the data can prove.",
+          "max_attempts": 1,
+          "time_limit_minutes": null,
+          "passing_score": 60,
+          "total_points": 50,
+          "questions": [],
+          "assignment": {
+            "overview": "Analyze a small student-performance dataset and communicate findings without overstating what the data can prove.",
+            "tasks": [
+              "Define unit, target, and predictors.",
+              "Document four data-quality checks.",
+              "Create two charts and one summary table.",
+              "Interpret precision, recall, and F1.",
+              "State three limitations and one monitoring recommendation."
+            ],
+            "deliverables": [
+              "A PDF or DOCX report of 4-6 pages.",
+              "A cleaned dataset or transformation log.",
+              "Two labeled charts and a metric table."
+            ],
+            "criteria": [
+              "Data preparation - 15 points",
+              "Analysis and metrics - 15 points",
+              "Interpretation - 10 points",
+              "Visual communication - 5 points",
+              "Organization - 5 points"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "DEF-IT413",
+      "title": "Systems Analysis and Design",
+      "instructor": "Bianca Soriano",
+      "lessons": [
+        {
+          "title": "Requirements and Stakeholder Analysis",
+          "topic": "Requirements analysis",
+          "description": "Identify stakeholders, elicit needs, and convert them into clear and testable requirements.",
+          "modules": [
+            {
+              "title": "Stakeholders, Scope, and System Context",
+              "summary": "Analysis starts by defining who is affected, what problem is addressed, and what lies outside the project.",
+              "objectives": [
+                "Explain the purpose of stakeholders, scope, and system context.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Stakeholders include users, operators, owners, and partners.",
+                "Scope states included and excluded responsibilities.",
+                "A context diagram shows the system and external entities.",
+                "Assumptions and constraints must be recorded."
+              ],
+              "example": "For an LMS, students and instructors are users, administrators operate accounts, and mail and AI providers are external systems.",
+              "practice": "Create a stakeholder register and an in-scope/out-of-scope list for an appointment system.",
+              "key_terms": [
+                "stakeholder",
+                "scope",
+                "boundary",
+                "external entity",
+                "constraint"
+              ],
+              "quick_check": [
+                "What is the main purpose of stakeholders, scope, and system context?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Elicitation and Evidence Gathering",
+              "summary": "Analysts combine interviews, observation, documents, surveys, and prototypes to understand real work.",
+              "objectives": [
+                "Explain the purpose of elicitation and evidence gathering.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Interviews reveal goals and explanations.",
+                "Observation reveals actual workflow and workarounds.",
+                "Document review shows rules and existing data.",
+                "Triangulation compares evidence from several sources."
+              ],
+              "example": "An analyst interviews instructors, observes grading, reviews forms, and confirms a draft workflow in a workshop.",
+              "practice": "Write five neutral questions and identify another evidence source for a grading workflow.",
+              "key_terms": [
+                "elicitation",
+                "interview",
+                "observation",
+                "document review",
+                "triangulation"
+              ],
+              "quick_check": [
+                "What is the main purpose of elicitation and evidence gathering?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Functional, Nonfunctional, and Acceptance Requirements",
+              "summary": "Requirements describe behavior and quality in language that can be verified.",
+              "objectives": [
+                "Explain the purpose of functional, nonfunctional, and acceptance requirements.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Functional requirements describe system behavior.",
+                "Nonfunctional requirements define qualities or constraints.",
+                "Acceptance criteria state observable pass conditions.",
+                "Traceability links requirements to design and tests."
+              ],
+              "example": "Exporting grades is functional; finishing within five seconds for 500 students is a measurable quality requirement.",
+              "practice": "Rewrite three vague requirements as testable statements with acceptance criteria.",
+              "key_terms": [
+                "functional requirement",
+                "nonfunctional requirement",
+                "acceptance criterion",
+                "traceability",
+                "ambiguity"
+              ],
+              "quick_check": [
+                "What is the main purpose of functional, nonfunctional, and acceptance requirements?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Process and Data Modeling",
+          "topic": "Analysis models",
+          "description": "Represent behavior, information flow, and data relationships before implementation.",
+          "modules": [
+            {
+              "title": "Use Cases and User Scenarios",
+              "summary": "Use cases describe how an actor and system interact to achieve a goal.",
+              "objectives": [
+                "Explain the purpose of use cases and user scenarios.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "An actor is a role outside the system.",
+                "The main flow describes normal success.",
+                "Alternate flows cover variations and failures.",
+                "A postcondition states the completion outcome."
+              ],
+              "example": "Submit assessment includes an enrolled student, active attempt, validation, success, and expiration alternatives.",
+              "practice": "Write a use case for joining a course with an invalid-code alternate flow.",
+              "key_terms": [
+                "actor",
+                "use case",
+                "main flow",
+                "alternate flow",
+                "postcondition"
+              ],
+              "quick_check": [
+                "What is the main purpose of use cases and user scenarios?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Data Flow and Process Decomposition",
+              "summary": "Data-flow models show how information moves through processes, stores, and external entities.",
+              "objectives": [
+                "Explain the purpose of data flow and process decomposition.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "A process transforms incoming data.",
+                "A data store retains information.",
+                "Flows use meaningful noun names.",
+                "Balanced diagrams preserve external inputs and outputs."
+              ],
+              "example": "A grading process receives answers, reads questions, writes scores, and returns feedback.",
+              "practice": "Create context and level-zero descriptions for course enrollment.",
+              "key_terms": [
+                "process",
+                "data flow",
+                "data store",
+                "context diagram",
+                "balancing"
+              ],
+              "quick_check": [
+                "What is the main purpose of data flow and process decomposition?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Entity Relationships and Data Dictionary",
+              "summary": "Data models define entities, attributes, keys, relationships, and field meaning.",
+              "objectives": [
+                "Explain the purpose of entity relationships and data dictionary.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "A primary key uniquely identifies a record.",
+                "A foreign key represents a relationship.",
+                "A junction entity resolves many-to-many relationships.",
+                "A data dictionary records type, meaning, rules, and source."
+              ],
+              "example": "Enrollment connects Student and Course and stores status and enrollment date.",
+              "practice": "Model students, courses, assessments, and submissions and document five fields.",
+              "key_terms": [
+                "entity",
+                "attribute",
+                "primary key",
+                "foreign key",
+                "junction entity"
+              ],
+              "quick_check": [
+                "What is the main purpose of entity relationships and data dictionary?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Design Validation and Change Management",
+          "topic": "System design",
+          "description": "Turn approved analysis into a coherent design and keep requirements aligned as changes occur.",
+          "modules": [
+            {
+              "title": "Architecture, Interfaces, and Prototypes",
+              "summary": "Design translates requirements into components, contracts, navigation, and data responsibilities.",
+              "objectives": [
+                "Explain the purpose of architecture, interfaces, and prototypes.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Cohesion keeps related responsibilities together.",
+                "Low coupling limits unnecessary dependency.",
+                "An interface contract defines inputs, outputs, and errors.",
+                "A prototype explores design before implementation."
+              ],
+              "example": "A course service owns course rules while a mail service receives a defined notification request.",
+              "practice": "Sketch a component design and prototype for creating an assessment.",
+              "key_terms": [
+                "cohesion",
+                "coupling",
+                "interface contract",
+                "prototype",
+                "component"
+              ],
+              "quick_check": [
+                "What is the main purpose of architecture, interfaces, and prototypes?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Verification, Validation, and Traceability",
+              "summary": "Verification checks specifications; validation checks fitness for stakeholder need.",
+              "objectives": [
+                "Explain the purpose of verification, validation, and traceability.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Reviews and tests verify against requirements.",
+                "User evaluation validates support for real work.",
+                "Traceability links source, requirement, design, test, and result.",
+                "Missing links reveal coverage gaps."
+              ],
+              "example": "A traceability row links grade export requirement FR-12 to design, test, and acceptance result.",
+              "practice": "Create a five-row traceability matrix for course management.",
+              "key_terms": [
+                "verification",
+                "validation",
+                "traceability matrix",
+                "test coverage",
+                "acceptance test"
+              ],
+              "quick_check": [
+                "What is the main purpose of verification, validation, and traceability?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Change Control and Risk-Based Decisions",
+              "summary": "Controlled change records impact, approval, priority, and verification instead of silently altering scope.",
+              "objectives": [
+                "Explain the purpose of change control and risk-based decisions.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "A baseline is an approved controlled version.",
+                "Impact analysis covers requirements, data, interfaces, schedule, and tests.",
+                "Risk uses likelihood and impact.",
+                "Approved changes update related artifacts."
+              ],
+              "example": "Adding late submissions affects rules, grading, reminders, interface labels, and tests.",
+              "practice": "Complete an impact analysis for offline assessment support.",
+              "key_terms": [
+                "baseline",
+                "change request",
+                "impact analysis",
+                "risk",
+                "decision record"
+              ],
+              "quick_check": [
+                "What is the main purpose of change control and risk-based decisions?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "title": "Requirements Analysis Fundamentals Quiz",
+          "type": "quiz",
+          "topic": "Requirements analysis",
+          "lesson_order": 1,
+          "due_days": 7,
+          "description": "Check scope, elicitation, requirement types, and acceptance criteria.",
+          "max_attempts": 2,
+          "time_limit_minutes": 20,
+          "passing_score": 60,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Who is affected by or can influence a system?",
+              "options": [
+                "Stakeholder",
+                "Attribute",
+                "Test script",
+                "Database index"
+              ],
+              "answer": "Stakeholder",
+              "points": 4
+            },
+            {
+              "type": "multiple_choice",
+              "text": "Which requirement describes system behavior?",
+              "options": [
+                "Functional requirement",
+                "Meeting date",
+                "Project nickname",
+                "Budget code"
+              ],
+              "answer": "Functional requirement",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "Out-of-scope responsibilities should be stated explicitly.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "True",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "Leading interview questions improve neutral evidence gathering.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "What term describes observable conditions used to decide whether a requirement is met?",
+              "answer": "Acceptance criteria",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Modeling Application Quiz",
+          "type": "quiz",
+          "topic": "Analysis models",
+          "lesson_order": 2,
+          "due_days": 14,
+          "description": "Apply use-case, data-flow, and entity-relationship modeling.",
+          "max_attempts": 2,
+          "time_limit_minutes": 25,
+          "passing_score": 65,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "What resolves a many-to-many relationship?",
+              "options": [
+                "Junction entity",
+                "Display label",
+                "Repeated column",
+                "Unrelated file"
+              ],
+              "answer": "Junction entity",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "A context diagram should show internal program classes.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "What use-case section describes the successful result after completion?",
+              "answer": "Postcondition",
+              "points": 4
+            },
+            {
+              "type": "matching",
+              "text": "Match each model element to its role.",
+              "pairs": [
+                {
+                  "left": "Actor",
+                  "right": "External role"
+                },
+                {
+                  "left": "Process",
+                  "right": "Transforms data"
+                },
+                {
+                  "left": "Data store",
+                  "right": "Retains information"
+                }
+              ],
+              "points": 4
+            },
+            {
+              "type": "enumeration",
+              "text": "List the three key or relationship concepts requested in the data module.",
+              "answer": "primary key\nforeign key\njunction entity",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Systems Analysis and Design Midterm Examination",
+          "type": "long_exam",
+          "topic": "System design",
+          "lesson_order": 3,
+          "due_days": 28,
+          "description": "Integrate requirements, models, design quality, traceability, and change.",
+          "max_attempts": 1,
+          "time_limit_minutes": 70,
+          "passing_score": 70,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which quality keeps related responsibilities together?",
+              "options": [
+                "Cohesion",
+                "Duplication",
+                "Ambiguity",
+                "Latency"
+              ],
+              "answer": "Cohesion",
+              "points": 10
+            },
+            {
+              "type": "multiple_choice",
+              "text": "Which artifact links requirements to design and tests?",
+              "options": [
+                "Traceability matrix",
+                "Attendance sheet",
+                "Network map",
+                "Password list"
+              ],
+              "answer": "Traceability matrix",
+              "points": 10
+            },
+            {
+              "type": "true_false",
+              "text": "A system can conform to specifications but still fail to meet stakeholder needs.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "True",
+              "points": 10
+            },
+            {
+              "type": "short_answer",
+              "text": "What analysis examines the effects of a proposed change?",
+              "answer": "Impact analysis",
+              "points": 10
+            },
+            {
+              "type": "matching",
+              "text": "Match each design term to its purpose.",
+              "pairs": [
+                {
+                  "left": "Prototype",
+                  "right": "Explore interaction early"
+                },
+                {
+                  "left": "Verification",
+                  "right": "Check against specification"
+                },
+                {
+                  "left": "Validation",
+                  "right": "Check stakeholder fitness"
+                }
+              ],
+              "points": 10
+            },
+            {
+              "type": "enumeration",
+              "text": "List four areas change impact analysis should examine.",
+              "answer": "requirements\ndata\ninterfaces\ntests",
+              "points": 10
+            }
+          ]
+        },
+        {
+          "title": "Integrated System Analysis Portfolio",
+          "type": "individual_activity",
+          "topic": "System design",
+          "lesson_order": 3,
+          "due_days": 35,
+          "description": "Produce a compact analysis and design package for a proposed academic information-system feature.",
+          "max_attempts": 1,
+          "time_limit_minutes": null,
+          "passing_score": 60,
+          "total_points": 50,
+          "questions": [],
+          "assignment": {
+            "overview": "Produce a compact analysis and design package for a proposed academic information-system feature.",
+            "tasks": [
+              "Define stakeholders, scope, assumptions, and constraints.",
+              "Document one use case with alternate flows.",
+              "Create context and data models.",
+              "Write five testable requirements.",
+              "Build a traceability matrix and evaluate one change request."
+            ],
+            "deliverables": [
+              "A PDF or DOCX portfolio of 6-8 pages.",
+              "At least two labeled diagrams.",
+              "A requirements and traceability table."
+            ],
+            "criteria": [
+              "Requirements quality - 15 points",
+              "Model consistency - 15 points",
+              "Design and traceability - 10 points",
+              "Change analysis - 5 points",
+              "Presentation - 5 points"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "DEF-IT414",
+      "title": "Network Administration",
+      "instructor": "Victor Alonzo",
+      "lessons": [
+        {
+          "title": "Network Foundations and Addressing",
+          "topic": "Network foundations",
+          "description": "Explain how data moves through networks and design basic addressing and routing decisions.",
+          "modules": [
+            {
+              "title": "Network Models, Frames, Packets, and Protocols",
+              "summary": "Layered models organize communication responsibilities and help isolate failures.",
+              "objectives": [
+                "Explain the purpose of network models, frames, packets, and protocols.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Application protocols support user services.",
+                "Transport protocols provide end-to-end communication.",
+                "IP routes packets between networks.",
+                "Ethernet delivers frames on a local network."
+              ],
+              "example": "A web request can use DNS, TCP, IP, and Ethernet or Wi-Fi at different layers.",
+              "practice": "Trace a web request through four layers and name each protocol and data unit.",
+              "key_terms": [
+                "OSI model",
+                "TCP/IP",
+                "frame",
+                "packet",
+                "protocol"
+              ],
+              "quick_check": [
+                "What is the main purpose of network models, frames, packets, and protocols?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "IPv4 Addressing and Subnetting",
+              "summary": "Subnetting divides an address space into networks sized for organizational needs.",
+              "objectives": [
+                "Explain the purpose of ipv4 addressing and subnetting.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "A prefix length identifies network bits.",
+                "Hosts in one subnet share a prefix.",
+                "Network and broadcast addresses are reserved.",
+                "Subnetting supports segmentation and planning."
+              ],
+              "example": "A /26 subnet contains 64 total addresses and normally 62 usable host addresses.",
+              "practice": "Plan subnets for departments needing 50, 25, and 10 usable addresses.",
+              "key_terms": [
+                "IPv4",
+                "subnet mask",
+                "prefix length",
+                "network address",
+                "broadcast address"
+              ],
+              "quick_check": [
+                "What is the main purpose of ipv4 addressing and subnetting?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Switching, Routing, and Default Gateways",
+              "summary": "Switches forward local frames while routers forward packets between IP networks.",
+              "objectives": [
+                "Explain the purpose of switching, routing, and default gateways.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "A switch learns source MAC addresses.",
+                "A router uses a routing table.",
+                "Remote traffic goes to a default gateway.",
+                "Layer-two loops require prevention."
+              ],
+              "example": "Computers in one subnet use a switch; traffic to another subnet goes through the default gateway.",
+              "practice": "Draw a two-subnet network with switch ports, router interfaces, and gateways.",
+              "key_terms": [
+                "switch",
+                "router",
+                "MAC address",
+                "routing table",
+                "default gateway"
+              ],
+              "quick_check": [
+                "What is the main purpose of switching, routing, and default gateways?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Network Services and Secure Configuration",
+          "topic": "Network services",
+          "description": "Configure essential services and segmentation while applying practical security controls.",
+          "modules": [
+            {
+              "title": "DHCP, DNS, and NAT Services",
+              "summary": "Core services assign configuration, resolve names, and translate addresses at boundaries.",
+              "objectives": [
+                "Explain the purpose of dhcp, dns, and nat services.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "DHCP supplies address, prefix, gateway, and DNS settings.",
+                "DNS maps names to records.",
+                "NAT translates addresses at an edge.",
+                "NAT does not replace firewall policy."
+              ],
+              "example": "A client receives settings from DHCP, resolves the LMS through DNS, and reaches the internet through NAT.",
+              "practice": "Document checks for a client that reaches IP addresses but not hostnames.",
+              "key_terms": [
+                "DHCP",
+                "DNS",
+                "NAT",
+                "lease",
+                "name resolution"
+              ],
+              "quick_check": [
+                "What is the main purpose of dhcp, dns, and nat services?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "VLANs, Trunks, and Access Control",
+              "summary": "Logical segmentation separates broadcast domains and supports policy between groups.",
+              "objectives": [
+                "Explain the purpose of vlans, trunks, and access control.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "An access port normally carries one VLAN.",
+                "A trunk carries tagged traffic for several VLANs.",
+                "Layer-three routing connects VLANs.",
+                "ACLs permit or deny defined traffic."
+              ],
+              "example": "Student, faculty, and server VLANs allow learning access but protect management interfaces.",
+              "practice": "Design three VLANs and a plain-language policy between them.",
+              "key_terms": [
+                "VLAN",
+                "access port",
+                "trunk",
+                "inter-VLAN routing",
+                "ACL"
+              ],
+              "quick_check": [
+                "What is the main purpose of vlans, trunks, and access control?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Device Hardening and Administrative Security",
+              "summary": "Network devices need protected management access, updated software, and documented configuration.",
+              "objectives": [
+                "Explain the purpose of device hardening and administrative security.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Use SSH instead of insecure remote protocols.",
+                "Use unique accounts and strong authentication.",
+                "Disable unused ports and services.",
+                "Back up configurations and restrict management networks."
+              ],
+              "example": "Only the administrator VLAN can reach device management addresses, and changes are logged.",
+              "practice": "Create a ten-item hardening checklist for a managed switch.",
+              "key_terms": [
+                "SSH",
+                "management network",
+                "firmware",
+                "configuration backup",
+                "least privilege"
+              ],
+              "quick_check": [
+                "What is the main purpose of device hardening and administrative security?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Monitoring, Troubleshooting, and Recovery",
+          "topic": "Network operations",
+          "description": "Use evidence and a layered method to diagnose incidents, restore service, and prevent recurrence.",
+          "modules": [
+            {
+              "title": "Monitoring Metrics, Logs, and Baselines",
+              "summary": "Monitoring compares current behavior with a known baseline and alerts operators to meaningful change.",
+              "objectives": [
+                "Explain the purpose of monitoring metrics, logs, and baselines.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Latency measures delay.",
+                "Packet loss measures missing traffic.",
+                "Utilization shows capacity use.",
+                "Accurate timestamps support log correlation."
+              ],
+              "example": "A dashboard tracks interface state, utilization, packet loss, DNS response, and temperature.",
+              "practice": "Choose five campus-link metrics and define investigation thresholds.",
+              "key_terms": [
+                "latency",
+                "packet loss",
+                "utilization",
+                "log",
+                "baseline"
+              ],
+              "quick_check": [
+                "What is the main purpose of monitoring metrics, logs, and baselines?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Layered Troubleshooting and Diagnostic Tools",
+              "summary": "A repeatable method scopes the issue, gathers evidence, tests a hypothesis, and verifies recovery.",
+              "objectives": [
+                "Explain the purpose of layered troubleshooting and diagnostic tools.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Check power, link, and interface state first.",
+                "Test local addressing and gateway reachability.",
+                "Trace the path for remote failures.",
+                "Use lookup tools for name-resolution failures."
+              ],
+              "example": "If one user cannot connect, compare that device with a working peer before changing shared infrastructure.",
+              "practice": "Create a decision tree for reaching a gateway but not the LMS by name.",
+              "key_terms": [
+                "ping",
+                "traceroute",
+                "nslookup",
+                "hypothesis",
+                "verification"
+              ],
+              "quick_check": [
+                "What is the main purpose of layered troubleshooting and diagnostic tools?",
+                "Which decision in the example is most important, and why?"
+              ]
+            },
+            {
+              "title": "Documentation, Backup, and Incident Recovery",
+              "summary": "Accurate records and tested recovery steps reduce outage duration and repeat failures.",
+              "objectives": [
+                "Explain the purpose of documentation, backup, and incident recovery.",
+                "Apply the key ideas to a realistic academic system scenario.",
+                "Evaluate a proposed solution using evidence from the module."
+              ],
+              "concepts": [
+                "Diagrams should reflect current links, addresses, and VLANs.",
+                "Backups need version and device identity.",
+                "Recovery procedures need testing.",
+                "Incident review records timeline, impact, cause, fix, and prevention."
+              ],
+              "example": "After a switch failure, the team restores a verified configuration and validates VLANs and routing.",
+              "practice": "Write a recovery checklist for loss of a core-switch configuration.",
+              "key_terms": [
+                "network diagram",
+                "configuration backup",
+                "restore test",
+                "incident timeline",
+                "root cause"
+              ],
+              "quick_check": [
+                "What is the main purpose of documentation, backup, and incident recovery?",
+                "Which decision in the example is most important, and why?"
+              ]
+            }
+          ]
+        }
+      ],
+      "assessments": [
+        {
+          "title": "Network Foundations Quiz",
+          "type": "quiz",
+          "topic": "Network foundations",
+          "lesson_order": 1,
+          "due_days": 7,
+          "description": "Check layered communication, subnetting, switching, and routing.",
+          "max_attempts": 2,
+          "time_limit_minutes": 20,
+          "passing_score": 60,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which device forwards packets between IP networks?",
+              "options": [
+                "Router",
+                "Layer 2 hub",
+                "Keyboard",
+                "Printer"
+              ],
+              "answer": "Router",
+              "points": 4
+            },
+            {
+              "type": "multiple_choice",
+              "text": "How many total IPv4 addresses are in a /26 subnet?",
+              "options": [
+                "64",
+                "32",
+                "128",
+                "256"
+              ],
+              "answer": "64",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "A host uses its default gateway for destinations outside its local subnet.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "True",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "A switch normally selects paths using an IP routing table.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "What data-link identifier does an Ethernet switch learn?",
+              "answer": "MAC address",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Secure Network Services Quiz",
+          "type": "quiz",
+          "topic": "Network services",
+          "lesson_order": 2,
+          "due_days": 14,
+          "description": "Apply service, segmentation, access-control, and hardening concepts.",
+          "max_attempts": 2,
+          "time_limit_minutes": 25,
+          "passing_score": 65,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which service normally supplies client IP configuration automatically?",
+              "options": [
+                "DHCP",
+                "DNS",
+                "SSH",
+                "NTP"
+              ],
+              "answer": "DHCP",
+              "points": 4
+            },
+            {
+              "type": "true_false",
+              "text": "NAT by itself replaces all firewall policy.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "False",
+              "points": 4
+            },
+            {
+              "type": "short_answer",
+              "text": "Which secure protocol should replace Telnet for remote administration?",
+              "answer": "SSH",
+              "points": 4
+            },
+            {
+              "type": "matching",
+              "text": "Match each network term to its purpose.",
+              "pairs": [
+                {
+                  "left": "DNS",
+                  "right": "Resolve names"
+                },
+                {
+                  "left": "Trunk",
+                  "right": "Carry multiple VLANs"
+                },
+                {
+                  "left": "ACL",
+                  "right": "Permit or deny traffic"
+                }
+              ],
+              "points": 4
+            },
+            {
+              "type": "enumeration",
+              "text": "List four common client settings provided by DHCP.",
+              "answer": "IP address\nsubnet mask\ndefault gateway\nDNS server",
+              "points": 4
+            }
+          ]
+        },
+        {
+          "title": "Network Administration Midterm Examination",
+          "type": "long_exam",
+          "topic": "Network operations",
+          "lesson_order": 3,
+          "due_days": 28,
+          "description": "Integrate addressing, services, security, monitoring, troubleshooting, and recovery.",
+          "max_attempts": 1,
+          "time_limit_minutes": 70,
+          "passing_score": 70,
+          "questions": [
+            {
+              "type": "multiple_choice",
+              "text": "Which metric measures network delay?",
+              "options": [
+                "Latency",
+                "Storage size",
+                "Screen resolution",
+                "Password length"
+              ],
+              "answer": "Latency",
+              "points": 10
+            },
+            {
+              "type": "multiple_choice",
+              "text": "Which tool is most directly used to test DNS resolution?",
+              "options": [
+                "nslookup",
+                "ping only",
+                "Text editor",
+                "Calculator"
+              ],
+              "answer": "nslookup",
+              "points": 10
+            },
+            {
+              "type": "true_false",
+              "text": "Accurate device time helps correlate logs from several systems.",
+              "options": [
+                "True",
+                "False"
+              ],
+              "answer": "True",
+              "points": 10
+            },
+            {
+              "type": "short_answer",
+              "text": "What reference describes normal network behavior before an incident?",
+              "answer": "Baseline",
+              "points": 10
+            },
+            {
+              "type": "matching",
+              "text": "Match each tool or record to its use.",
+              "pairs": [
+                {
+                  "left": "Ping",
+                  "right": "Test reachability"
+                },
+                {
+                  "left": "Traceroute",
+                  "right": "Show path hops"
+                },
+                {
+                  "left": "Incident timeline",
+                  "right": "Record event sequence"
+                }
+              ],
+              "points": 10
+            },
+            {
+              "type": "enumeration",
+              "text": "List four items that belong in a post-incident review.",
+              "answer": "impact\nroot cause\ncorrective action\nprevention",
+              "points": 10
+            }
+          ]
+        },
+        {
+          "title": "Campus Network Design and Recovery Plan",
+          "type": "individual_activity",
+          "topic": "Network operations",
+          "lesson_order": 3,
+          "due_days": 35,
+          "description": "Design and document a small campus network that supports segmentation, secure services, monitoring, and recovery.",
+          "max_attempts": 1,
+          "time_limit_minutes": null,
+          "passing_score": 60,
+          "total_points": 50,
+          "questions": [],
+          "assignment": {
+            "overview": "Design and document a small campus network that supports segmentation, secure services, monitoring, and recovery.",
+            "tasks": [
+              "Create an address and subnet plan for three groups.",
+              "Design VLANs, trunks, gateways, and permitted traffic.",
+              "Document DHCP, DNS, NAT, and administrative access.",
+              "Choose monitoring indicators and a troubleshooting workflow.",
+              "Write a configuration recovery procedure."
+            ],
+            "deliverables": [
+              "A PDF or DOCX plan of 5-7 pages.",
+              "One labeled logical network diagram.",
+              "Addressing, VLAN, access-rule, and monitoring tables."
+            ],
+            "criteria": [
+              "Addressing and topology - 15 points",
+              "Security and services - 15 points",
+              "Monitoring and troubleshooting - 10 points",
+              "Recovery planning - 5 points",
+              "Clarity - 5 points"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

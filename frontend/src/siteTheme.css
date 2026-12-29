@@ -73,6 +73,7 @@ body[data-site-theme="dark"] :is(.adm-courses-panel, .adm-search-panel, .adm-for
 body[data-site-theme="dark"] .instr-app :is(.instr-panel, .instr-form-card, .instr-item-card, .instr-students-panel, .instr-joincode-panel, .instr-tab-bar) {
   background: var(--instr-panel); border-color: var(--instr-line);
 }
+body[data-site-theme="dark"] .instr-lesson-assessment-icon { background: #4b3922; color: #ffdf9a; }
 body[data-site-theme="dark"] .instr-main [style*="background: white"],
 body[data-site-theme="dark"] .instr-main [style*="background: rgb(255, 255, 255)"],
 body[data-site-theme="dark"] .instr-main [style*="background: #f8fafc"],
@@ -109,11 +110,13 @@ body[data-site-theme="dark"] :is(.adm-form-input, .instr-form-input, .adm-conten
 body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(input, textarea)::placeholder { color: #b7b4ad; opacity: 1; }
 body[data-site-theme="dark"] :is(.adm-content, .instr-main) label { color: #dedcd6; }
 body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(.bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-teal-50) {
-  background-color: #292b2e; color: #e3e1dc; border-color: #45474a;
+  background-color: #292b2e !important; color: #e3e1dc; border-color: #45474a !important;
 }
-body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(.text-slate-900, .text-slate-800, .text-slate-700, .text-gray-900, .text-gray-800, .text-gray-700) { color: #e5e3dd; }
-body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(.text-slate-600, .text-slate-500, .text-slate-400, .text-gray-600, .text-gray-500) { color: #bcb9b2; }
-body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-200, .border-gray-300) { border-color: #3b4b6b; }
+body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(.text-slate-900, .text-slate-800, .text-slate-700, .text-gray-900, .text-gray-800, .text-gray-700) { color: #e5e3dd !important; }
+body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(.text-slate-600, .text-slate-500, .text-slate-400, .text-gray-600, .text-gray-500) { color: #bcb9b2 !important; }
+body[data-site-theme="dark"] :is(.adm-content, .instr-main) :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-200, .border-gray-300) { border-color: #45474a !important; }
+body[data-site-theme="dark"] :is(.adm-content, .instr-main, .std-main-layout) .dashboard-title-row h1 { color: #f0efe9 !important; }
+body[data-site-theme="dark"] :is(.adm-content, .instr-main, .std-main-layout) .dashboard-subtitle { color: #bcb9b2 !important; }
 body[data-site-theme="dark"] .adm-status--active { background: #214a3d !important; color: #b6f3d3; }
 body[data-site-theme="dark"] .adm-status--inactive { background: #4b2934 !important; color: #ffb8c0; }
 body[data-site-theme="dark"] .adm-role-badge--student { background: #25395d; color: #c8daff; }
@@ -122,6 +125,21 @@ body[data-site-theme="dark"] .adm-role-badge--admin { background: #352953; color
 body[data-site-theme="dark"] .instr-status--active { background: #214a3d; color: #b6f3d3; }
 body[data-site-theme="dark"] :is(.instr-view-all-link, .instr-link-action, .instr-joincode-value) { color: #a0e5c1; }
 body[data-site-theme="dark"] .instr-risk-avatar { color: #b6f3d3; }
+/* Keep dashboard course arrows visible before the row is hovered. */
+body[data-site-theme="dark"] .instr-course-row-arrow {
+  background: #3a423d;
+  color: #e7f3eb;
+  box-shadow: inset 0 0 0 1px #5b665f;
+}
+body[data-site-theme="dark"] .instr-course-row:hover .instr-course-row-arrow {
+  background: #317557;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #5ca57f;
+}
+body[data-site-theme="dark"] .instr-course-row:focus-visible .instr-course-row-arrow {
+  outline: 3px solid rgba(160, 229, 193, 0.45);
+  outline-offset: 3px;
+}
 /* Assessment and lesson badges need their own surface/text pairs. The base
    badge keeps a pale background, while --instr-ink-soft becomes light here. */
 body[data-site-theme="dark"] .instr-tag-pill {
@@ -205,7 +223,42 @@ body[data-site-theme="dark"] .chat-window .chat-input::placeholder { color: #b5b
 body[data-site-theme="dark"] .chat-window .chat-input:focus { border-color: #8995a5 !important; box-shadow: 0 0 0 3px rgb(137 149 165 / 15%) !important; }
 body[data-site-theme="dark"] .chat-window .chat-send-btn { background: #58677b !important; color: #f2f1ec !important; }
 body[data-site-theme="dark"] .chat-window .chat-send-btn:hover:not(:disabled) { background: #66758a !important; }
+body[data-site-theme="dark"] .chat-window .mc-source-excerpts { color: #c4c1ba !important; border-color: #55585d !important; }
 body[data-site-theme="dark"] .chat-greeting { background: #292b2e !important; border-color: #45474a !important; color: #e5e3dd !important; }
+
+body[data-site-theme="dark"] .instructor-analytics .analytics-student-card {
+  background: #2a2d2a !important;
+  border-color: #4a4d4a !important;
+  color: #e5e3dd !important;
+}
+body[data-site-theme="dark"] .instructor-analytics .analytics-student-card:hover { background: #343734 !important; }
+body[data-site-theme="dark"] .instructor-analytics .analytics-student-name { color: #f4f2ec !important; }
+body[data-site-theme="dark"] .instructor-analytics .analytics-risk-track { background: #464946 !important; }
+body[data-site-theme="dark"] .instructor-analytics .analytics-risk-badge {
+  background: #353835 !important;
+  border-color: #656965 !important;
+  color: #eee8dc !important;
+}
+body[data-site-theme="dark"] .instr-risk-name { color: #f4f2ec !important; }
+body[data-site-theme="dark"] .instr-risk-course-toggle {
+  background: #303a34 !important;
+  border-color: #536057 !important;
+}
+body[data-site-theme="dark"] .instr-risk-course-toggle:hover { background: #38453d !important; }
+body[data-site-theme="dark"] .instr-risk-course-title,
+body[data-site-theme="dark"] .instr-risk-course-chevron { color: #c9e8d7 !important; }
+body[data-site-theme="dark"] .instr-risk-students {
+  background: #292c29 !important;
+  border-color: #484d49 !important;
+}
+body[data-site-theme="dark"] .instr-risk-row { border-color: #484d49 !important; }
+body[data-site-theme="dark"] .instr-risk-row:hover { background: #343934 !important; }
+body[data-site-theme="dark"] .instr-risk-score,
+body[data-site-theme="dark"] .instr-risk-chevron { color: #c9ccc4 !important; }
+body[data-site-theme="dark"] .instr-risk-bar-track { background: #454a46 !important; }
+body[data-site-theme="dark"] .instr-risk-badge--high { background: #4b2934 !important; color: #ffbdc5 !important; }
+body[data-site-theme="dark"] .instr-risk-badge--medium { background: #4a3926 !important; color: #ffe0a2 !important; }
+body[data-site-theme="dark"] .instr-risk-reason { background: #4a4329 !important; color: #f3dfa4 !important; }
 
 body[data-site-theme="dark"] .instr-main [style*="background: #f0fdfa"],
 body[data-site-theme="dark"] .instr-main [style*="background: rgb(240, 253, 250)"] { background: #343c36 !important; border-color: #555e56 !important; }
@@ -220,3 +273,21 @@ body[data-site-theme="dark"] .std-sidebar { background: #232528 !important; box-
 body[data-site-theme="dark"] :is(.adm-nav-item--active, .instr-nav-item--active, .std-nav-item--active) { background: #3b424b !important; color: #e4e2dc !important; box-shadow: none !important; }
 body[data-site-theme="dark"] :is(.adm-nav-item, .instr-nav-item, .std-nav-item) { color: #c9c7c0; }
 body[data-site-theme="dark"] :is(.adm-nav-item, .instr-nav-item, .std-nav-item):hover { background: #303337; color: #e4e2dc; }
+
+/* Learning analytics dark mode */
+body[data-site-theme="dark"] .learning-page {
+  --bg-card:#27292c; --bg-main:#1b1c1e; --border:#46484c;
+  --text-dark:#f0efe9; --text-body:#c8c5be; --text-muted:#aaa7a0;
+  --shadow-card:0 8px 24px rgba(0,0,0,.18);
+}
+body[data-site-theme="dark"] .learning-hero { background:linear-gradient(130deg,#27292c 65%,#243a34); }
+body[data-site-theme="dark"] .learning-course-select select { color-scheme:dark; }
+body[data-site-theme="dark"] .learning-status { background:#3d4045;color:#ddd9d0; }
+body[data-site-theme="dark"] .learning-status--done { background:#23483d;color:#b9ead6; }
+body[data-site-theme="dark"] .learning-status--in_progress { background:#343a61;color:#d5d9ff; }
+body[data-site-theme="dark"] .learning-progress-cell i { background:#45484d; }
+body[data-site-theme="dark"] .learning-recommendation>span { background:#23483d;color:#b9ead6; }
+body[data-site-theme="dark"] .learning-eyebrow,
+body[data-site-theme="dark"] :is(.learning-module-row>a,.learning-recommendation a) { color:#8dd5ba; }
+body[data-site-theme="dark"] .instr-progress-summary { background:#292b2e; border-color:#46484c; }
+body[data-site-theme="dark"] .module-feedback-panel { --bg-card:#27292c;--bg-main:#202225;--border:#46484c;--text-dark:#f0efe9;--text-body:#c8c5be; }

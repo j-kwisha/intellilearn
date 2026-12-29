@@ -126,6 +126,32 @@ function LessonActionMenu({ onUpload, onDelete, onVersions, uploadLabel }) {
   );
 }
 
+function LessonAssessmentRow({ assessment, courseId, navigate, onEdit, onDelete }) {
+  return (
+    <div className="instr-lesson-assessment-row">
+      <span className="instr-lesson-assessment-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </span>
+      <div className="instr-lesson-assessment-main">
+        <button type="button" className="instr-lesson-assessment-title" onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${assessment.id}`)}>
+          {assessment.title}
+        </button>
+        <div className="instr-item-meta-row">
+          <span className="instr-tag-pill">{assessment.type.replace(/_/g, ' ')}</span>
+          <span>{assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment' : `${assessment.questions_count || 0} questions · ${Math.round(Number(assessment.total_points || 0))} pts`}</span>
+          <span className={`instr-tag-pill ${assessment.is_published ? 'instr-tag-pill--published' : ''}`}>{assessment.is_published ? 'Published' : 'Draft'}</span>
+        </div>
+        <AssessmentSchedule assessment={assessment} />
+      </div>
+      <div className="instr-file-row-links">
+        <button type="button" onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${assessment.id}`)} className="instr-link-action">Questions / Results</button>
+        <button type="button" onClick={() => onEdit(assessment)} className="instr-link-action">Edit</button>
+        <button type="button" onClick={() => onDelete(assessment)} className="instr-link-action instr-link-action--danger">Delete</button>
+      </div>
+    </div>
+  );
+}
+
 export default function InstructorCoursePage() {
   const { courseId } = useParams();
   const navigate = useNavigate();
@@ -134,10 +160,9 @@ export default function InstructorCoursePage() {
   const [assessments, setAssessments] = useState([]);
   const [students, setStudents] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
-  const [tab, setTab] = useState('lessons');
+  const [tab, setTab] = useState('syllabus');
   const [loading, setLoading] = useState(true);
 
-  const [showAssessmentForm, setShowAssessmentForm] = useState(false);
   const [editingAssessment, setEditingAssessment] = useState(null);
   const [showAnnouncementForm, setShowAnnouncementForm] = useState(false);
   const [showMaterialForm, setShowMaterialForm] = useState(null); // lessonId
@@ -187,7 +212,22 @@ export default function InstructorCoursePage() {
 
   if (!course) return <p style={{ color: 'var(--instr-muted)', fontFamily: 'Inter, sans-serif' }}>Course not found.</p>;
 
-  const tabs = ['lessons', 'assessments', 'announcements', 'students', 'calendar', 'learning_gain'];
+  const tabs = ['syllabus', 'lessons', 'announcements', 'students', 'calendar', 'learning_gain'];
+
+  const assessmentsForLesson = (lessonId) => assessments.filter((assessment) => (
+    Number(assessment.lesson_id || assessment.lesson?.id) === Number(lessonId)
+  ));
+  const unassignedAssessments = assessments.filter((assessment) => !assessment.lesson_id && !assessment.lesson?.id);
+
+  const deleteAssessment = async (assessment) => {
+    if (!confirm(`Delete "${assessment.title}"?`)) return;
+    try {
+      await api.delete(`/courses/${courseId}/assessments/${assessment.id}`);
+      setAssessments((current) => current.filter((item) => item.id !== assessment.id));
+    } catch (err) {
+      alert(err.response?.data?.message || 'Could not delete the assessment.');
+    }
+  };
 
   const deleteAnnouncement = async (id) => {
     if (!confirm('Delete this announcement?')) return;
@@ -307,7 +347,7 @@ export default function InstructorCoursePage() {
           </div>
           <div className="instr-course-hero-info">
             <h2 className="instr-course-hero-name">{course.name}</h2>
-            <p className="instr-course-hero-code">{course.code} · {course.section} · {course.semester}</p>
+            <p className="instr-course-hero-code">{[course.code, course.year_level, course.section, course.semester].filter(Boolean).join(' · ')}</p>
             <div className="instr-course-hero-stats">
               <span>{lessons.length} lessons</span>
               <span>{assessments.length} assessments</span>
@@ -333,11 +373,17 @@ export default function InstructorCoursePage() {
       </div>
 
       {/* ── Lessons ── */}
+      {tab === 'syllabus' && (
+        <SyllabusEditor course={course} onSaved={updated => setCourse(updated)} />
+      )}
+
       {tab === 'lessons' && (
         <div style={{ display:'flex', flexDirection:'column', gap:'14px' }}>
-          <div style={{ display:'flex', justifyContent:'flex-end' }}>
+          <div style={{ display:'flex', justifyContent:'flex-end', gap:'10px', flexWrap:'wrap' }}>
+            <button onClick={() => navigate(`/instructor/courses/${courseId}/assessments/create`)} className="instr-outline-btn">+ New Assessment</button>
             <button onClick={() => navigate(`/instructor/courses/${courseId}/lessons/create`)} className="instr-pill-btn">+ New Lesson</button>
           </div>
+          {editingAssessment && <AssessmentForm key={editingAssessment.id} lessons={lessons} courseId={courseId} editAssessment={editingAssessment} onClose={() => { setEditingAssessment(null); }} onSuccess={() => { setEditingAssessment(null); fetchData(); }} />}
           {lessons.length === 0 ? <div className="instr-tab-empty">No lessons yet.</div> : lessons.map((lesson) => (
             <div key={lesson.id} className="instr-item-card instr-item-card--blue">
               <div className="instr-item-icon instr-item-icon--blue">
@@ -382,44 +428,52 @@ export default function InstructorCoursePage() {
                     ))}
                   </div>
                 )}
+                <div className="instr-lesson-assessments">
+                  <div className="instr-lesson-section-heading">
+                    <span>Assessments</span>
+                    <span className="instr-lesson-section-count">{assessmentsForLesson(lesson.id).length}</span>
+                    <button type="button" className="instr-link-action instr-lesson-add-assessment" onClick={() => navigate(`/instructor/courses/${courseId}/assessments/create?lesson_id=${lesson.id}`)}>+ Add assessment</button>
+                  </div>
+                  {assessmentsForLesson(lesson.id).length === 0 ? (
+                    <p className="instr-lesson-empty">No assessment has been added to this lesson.</p>
+                  ) : assessmentsForLesson(lesson.id).map((assessment) => (
+                    <LessonAssessmentRow
+                      key={assessment.id}
+                      assessment={assessment}
+                      courseId={courseId}
+                      navigate={navigate}
+                      onEdit={setEditingAssessment}
+                      onDelete={deleteAssessment}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           ))}
-          {versionLesson && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"><div className="bg-white rounded-xl p-5 w-full max-w-xl max-h-[80vh] overflow-auto"><div className="flex justify-between items-center"><h3 className="font-bold">History · {versionLesson.title}</h3><button onClick={() => setVersionLesson(null)}>Close</button></div><p className="text-xs text-slate-500 mt-1">Lesson edits and material changes save a recoverable snapshot.</p>{versionsLoading ? <p className="py-5">Loading history…</p> : lessonVersions.length === 0 ? <p className="py-5 text-sm text-slate-500">No saved versions yet. The first snapshot appears after your next edit.</p> : lessonVersions.map(version => <div key={version.id} className="flex items-center justify-between gap-3 border-t py-3"><span className="text-sm">{new Date(version.created_at).toLocaleString()} · {version.change_type.replace('_', ' ')}</span><button onClick={() => restoreLessonVersion(version.id)} className="px-3 py-1.5 rounded bg-emerald-700 text-white text-xs">Restore</button></div>)}</div></div>}
-        </div>
-      )}
-
-      {/* ── Assessments ── */}
-      {tab === 'assessments' && (
-        <div style={{ display:'flex', flexDirection:'column', gap:'14px' }}>
-          <div style={{ display:'flex', justifyContent:'flex-end' }}>
-            <button onClick={() => navigate(`/instructor/courses/${courseId}/assessments/create`)} className="instr-pill-btn">+ New Assessment</button>
-          </div>
-          {showAssessmentForm && <AssessmentForm lessons={lessons} courseId={courseId} editAssessment={null} onClose={() => { setShowAssessmentForm(false); }} onSuccess={() => { setShowAssessmentForm(false); fetchData(); }} />}
-          {editingAssessment && <AssessmentForm key={editingAssessment.id} lessons={lessons} courseId={courseId} editAssessment={editingAssessment} onClose={() => { setEditingAssessment(null); }} onSuccess={() => { setEditingAssessment(null); fetchData(); }} />}
-          {assessments.length === 0 ? <div className="instr-tab-empty">No assessments yet.</div> : assessments.map((a) => (
-            <div key={a.id} className="instr-item-card instr-item-card--amber">
+          {unassignedAssessments.length > 0 && (
+            <div className="instr-item-card instr-item-card--amber">
               <div className="instr-item-icon instr-item-icon--amber">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7V3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M12 10v4M12 17h.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
               </div>
               <div className="instr-item-body">
                 <div className="instr-item-title-row">
-                  <span className="instr-item-title" style={{ cursor:'pointer' }} onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${a.id}`)}>{a.title}</span>
-                  <div style={{ display:'flex', alignItems:'center', gap:'12px' }}>
-                    <button onClick={() => navigate(`/instructor/courses/${courseId}/assessments/${a.id}`)} className="instr-link-action">Questions / Results</button>
-                    <button onClick={() => { setEditingAssessment(a); }} className="instr-link-action">Edit</button>
-                    <button onClick={async () => { if (!confirm('Delete this assessment?')) return; await api.delete(`/courses/${courseId}/assessments/${a.id}`); fetchData(); }} className="instr-link-action instr-link-action--danger">Delete</button>
-                  </div>
+                  <span className="instr-item-title">Assessments needing a lesson</span>
                 </div>
-                <div className="instr-item-meta-row">
-                  <span className="instr-tag-pill">{a.type.replace(/_/g, ' ')}</span>
-                  <span style={{ fontSize:'13.5px', color:'var(--instr-ink-soft)' }}>{a.questions_count || 0} questions · {a.total_points} pts</span>
-                  <span className={`instr-tag-pill ${a.is_published ? 'instr-tag-pill--published' : ''}`}>{a.is_published ? 'Published' : 'Draft'}</span>
-                </div>
-                <AssessmentSchedule assessment={a} />
+                <p className="instr-lesson-empty">These older assessments were created before lesson selection became required. Edit each one and choose its lesson.</p>
+                {unassignedAssessments.map((assessment) => (
+                  <LessonAssessmentRow
+                    key={assessment.id}
+                    assessment={assessment}
+                    courseId={courseId}
+                    navigate={navigate}
+                    onEdit={setEditingAssessment}
+                    onDelete={deleteAssessment}
+                  />
+                ))}
               </div>
             </div>
-          ))}
+          )}
+          {versionLesson && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"><div className="bg-white rounded-xl p-5 w-full max-w-xl max-h-[80vh] overflow-auto"><div className="flex justify-between items-center"><h3 className="font-bold">History · {versionLesson.title}</h3><button onClick={() => setVersionLesson(null)}>Close</button></div><p className="text-xs text-slate-500 mt-1">Lesson edits and material changes save a recoverable snapshot.</p>{versionsLoading ? <p className="py-5">Loading history…</p> : lessonVersions.length === 0 ? <p className="py-5 text-sm text-slate-500">No saved versions yet. The first snapshot appears after your next edit.</p> : lessonVersions.map(version => <div key={version.id} className="flex items-center justify-between gap-3 border-t py-3"><span className="text-sm">{new Date(version.created_at).toLocaleString()} · {version.change_type.replace('_', ' ')}</span><button onClick={() => restoreLessonVersion(version.id)} className="px-3 py-1.5 rounded bg-emerald-700 text-white text-xs">Restore</button></div>)}</div></div>}
         </div>
       )}
 
@@ -460,9 +514,9 @@ export default function InstructorCoursePage() {
                 <h3>Class join code</h3>
                 <p>Share this code with students so they can join the course directly.</p>
               </div>
-              <button onClick={() => navigate(`/instructor/courses/${courseId}/ai-summary`)} className="instr-ai-summary-btn">
+              <button onClick={() => navigate('/instructor/analytics')} className="instr-ai-summary-btn">
                 <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.6 4.8L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.2L12 3Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/></svg>
-                AI Student Summary
+                Learning Analytics
               </button>
             </div>
             <div className="instr-joincode-row">
@@ -518,6 +572,72 @@ export default function InstructorCoursePage() {
 // ================================================================
 // INLINE FORM COMPONENTS
 // ================================================================
+
+function SyllabusEditor({ course, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({
+    name: course.name || '',
+    code: course.code || '',
+    description: course.description || '',
+    syllabus_details: course.syllabus_details || '',
+    consultation_hours: course.consultation_hours || '',
+  });
+
+  const save = async event => {
+    event.preventDefault();
+    setSaving(true); setError(''); setMessage('');
+    try {
+      const response = await api.put(`/courses/${course.id}`, form);
+      onSaved(response.data.course);
+      setEditing(false);
+      setMessage('Syllabus saved. Students can now see the updated information.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not save the syllabus.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!editing) return (
+    <div className="instr-panel" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+        <div><h3 style={{ margin: 0, color: 'var(--instr-ink)', fontWeight: 800 }}>Course Syllabus</h3><p style={{ margin: '5px 0 0', color: 'var(--instr-muted)', fontSize: 13 }}>The course overview students see before opening lessons.</p></div>
+        <button type="button" onClick={() => setEditing(true)} className="instr-pill-btn">Edit Syllabus</button>
+      </div>
+      {message && <p role="status" style={{ margin: 0, color: 'var(--instr-green-600)', fontSize: 13 }}>{message}</p>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        <SyllabusBlock title="Course name" text={course.name} />
+        <SyllabusBlock title="Course code" text={course.code} />
+      </div>
+      <SyllabusBlock title="Course description" text={course.description} />
+      <SyllabusBlock title="Syllabus details" text={course.syllabus_details} />
+      <SyllabusBlock title="Instructor consultation time" text={course.consultation_hours} />
+      <SyllabusBlock title="Instructor" text={course.instructor ? `${course.instructor.first_name} ${course.instructor.last_name} · ${course.instructor.email}` : ''} />
+    </div>
+  );
+
+  return (
+    <FormCard title="Edit Course Syllabus" error={error}>
+      <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+          <label className="instr-form-label">Course name *<input className={FI} required maxLength={255} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="instr-form-label">Course code *<input className={FI} required maxLength={50} value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} /></label>
+        </div>
+        <label className="instr-form-label">Course description<textarea className={FI} rows={3} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+        <label className="instr-form-label">Syllabus details<textarea className={FI} rows={8} maxLength={20000} placeholder="Add the course overview, learning outcomes, topics, requirements, grading policy, and class expectations." value={form.syllabus_details} onChange={e => setForm({ ...form, syllabus_details: e.target.value })} /></label>
+        <label className="instr-form-label">Available consultation time<textarea className={FI} rows={3} maxLength={5000} placeholder="Example: Tuesday and Thursday, 2:00–4:00 PM, Faculty Room 3 or by appointment." value={form.consultation_hours} onChange={e => setForm({ ...form, consultation_hours: e.target.value })} /></label>
+        <BtnRow><button type="submit" disabled={saving} className="instr-pill-btn">{saving ? 'Saving…' : 'Save Syllabus'}</button><button type="button" onClick={() => setEditing(false)} className="instr-outline-btn">Cancel</button></BtnRow>
+      </form>
+    </FormCard>
+  );
+}
+
+function SyllabusBlock({ title, text }) {
+  return <section><h4 style={{ margin: '0 0 6px', color: 'var(--instr-ink-soft)', fontSize: 13, fontWeight: 700 }}>{title}</h4><p style={{ margin: 0, color: text ? 'var(--instr-ink)' : 'var(--instr-muted)', whiteSpace: 'pre-wrap', lineHeight: 1.65, fontSize: 14 }}>{text || 'Not added yet.'}</p></section>;
+}
 
 function LessonForm({ courseId, onClose, onSuccess }) {
   const [form, setForm] = useState({ title: '', description: '', topic: '', is_published: true });
@@ -601,6 +721,10 @@ function AssessmentForm({ courseId, lessons, onClose, onSuccess, editAssessment 
       setError('Assessment title is required.');
       return;
     }
+    if (!form.lesson_id) {
+      setError('Choose the lesson for this assessment.');
+      return;
+    }
     if (!form.type) {
       setError('Assessment type is required.');
       return;
@@ -623,11 +747,11 @@ function AssessmentForm({ courseId, lessons, onClose, onSuccess, editAssessment 
     try {
       const data = { ...form };
       data.time_limit_minutes = data.time_limit_minutes || null;
-      data.lesson_id = data.lesson_id || null;
+      data.lesson_id = Number(data.lesson_id);
       data.available_from = toApiDate(data.available_from);
       data.due_date = toApiDate(data.due_date, true);
       if (isActivity) {
-        data.lesson_id = null; data.topic = null; data.time_limit_minutes = null;
+        data.topic = null; data.time_limit_minutes = null;
         data.max_attempts = 1; data.score_visibility = 'immediate';
         if (!editAssessment?.file_path) data.is_published = false;
       }
@@ -669,12 +793,12 @@ function AssessmentForm({ courseId, lessons, onClose, onSuccess, editAssessment 
         <label className="instr-form-label">Instructions / description
           <textarea value={form.description} rows={3} onChange={e => setForm({...form, description:e.target.value})} className={FI} />
         </label>
-        {!isActivity && <label className="instr-form-label">Linked lesson
-          <select value={form.lesson_id} onChange={e => setForm({...form, lesson_id:e.target.value})} className={FI}>
-            <option value="">No linked lesson</option>
-            {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
+        <label className="instr-form-label">Lesson *
+          <select value={form.lesson_id} required onChange={e => setForm({...form, lesson_id:e.target.value})} className={FI}>
+            <option value="">Choose a lesson</option>
+            {lessons.map(lesson => <option key={lesson.id} value={lesson.id}>Lesson {lesson.order + 1}: {lesson.title}</option>)}
           </select>
-        </label>}
+        </label>
         <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))', gap:12}}>
           <label className="instr-form-label">Available from (your local time)
             <input type="datetime-local" value={form.available_from} onChange={e => setForm({...form, available_from:e.target.value})} className={FI} />

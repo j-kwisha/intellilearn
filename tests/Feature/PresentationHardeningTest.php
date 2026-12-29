@@ -41,6 +41,7 @@ class PresentationHardeningTest extends TestCase
             '2026_03_26_000002_create_enrollments_table.php',
             '2026_04_22_000001_add_join_code_to_courses_table.php',
             '2026_09_29_105934_add_google_oauth_to_users_table.php',
+            '2026_12_08_000001_add_year_level_to_courses_table.php',
         ])];
     }
 
@@ -166,6 +167,44 @@ class PresentationHardeningTest extends TestCase
         $this->postJson('/api/login', ['email' => $user->email, 'password' => 'NewPassword123'])->assertOk();
     }
 
+    public function test_forgot_password_creates_a_reset_token_and_queues_the_email(): void
+    {
+        Mail::shouldReceive('send')->once()->andReturnNull();
+        config([
+            'app.frontend_url' => 'https://myintellilearn.online',
+            'mail.from.address' => 'no-reply@myintellilearn.online',
+            'mail.from.name' => 'IntelliLearn',
+        ]);
+        $user = User::factory()->create(['email' => 'reset@example.test']);
+
+        $this->postJson('/api/forgot-password', ['email' => $user->email])
+            ->assertOk()
+            ->assertJsonPath('message', 'If an account with that email exists, a password reset link has been sent.');
+
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
+    }
+
+    public function test_forgot_password_returns_a_controlled_error_when_email_delivery_fails(): void
+    {
+        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('provider rejected re_abcdefghijklmnop for reset@example.test'));
+        Log::spy();
+        $user = User::factory()->create(['email' => 'reset@example.test']);
+
+        $response = $this->postJson('/api/forgot-password', ['email' => $user->email])
+            ->assertStatus(503)
+            ->assertExactJson(['message' => 'Could not send the password reset email. Please try again later.']);
+
+        $this->assertStringNotContainsString('re_abcdefghijklmnop', $response->getContent());
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+        Log::shouldHaveReceived('error')->once()->withArgs(function ($message, $context) use ($user) {
+            return $message === 'Password reset email could not be sent'
+                && $context['user_id'] === $user->id
+                && $context['exception_type'] === \RuntimeException::class
+                && ! str_contains($context['provider_error'], 're_abcdefghijklmnop')
+                && ! str_contains($context['provider_error'], $user->email);
+        });
+    }
+
     public function test_admin_provisioned_student_and_instructor_are_verified_and_can_login(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -200,12 +239,13 @@ class PresentationHardeningTest extends TestCase
         $student = User::factory()->create();
         $instructor = User::factory()->create(['role' => 'instructor']);
         Sanctum::actingAs($admin);
-        $payload = ['name' => 'Fixture', 'code' => 'FIXTURE', 'semester' => '2026'];
+        $payload = ['name' => 'Fixture', 'code' => 'FIXTURE', 'semester' => '2026', 'year_level' => '3rd Year'];
         foreach ([$student, $admin] as $invalid) {
             $this->postJson('/api/courses', $payload + ['instructor_id' => $invalid->id])->assertStatus(422)->assertJsonValidationErrors('instructor_id');
         }
         $response = $this->postJson('/api/courses', $payload + ['instructor_id' => $instructor->id])->assertCreated();
         $courseId = $response->json('course.id');
+        $this->assertSame('3rd Year', Course::findOrFail($courseId)->year_level);
         $this->putJson("/api/courses/$courseId", ['instructor_id' => $student->id])->assertStatus(422);
         $this->assertSame($instructor->id, Course::findOrFail($courseId)->instructor_id);
     }
@@ -222,6 +262,66 @@ class PresentationHardeningTest extends TestCase
         }
         $this->postJson("/api/courses/{$course->id}/enroll", ['user_id' => $student->id])->assertCreated();
         $this->assertDatabaseCount('enrollments', 1);
+    }
+
+    public function test_student_can_leave_only_their_own_active_course_and_rejoin_later(): void
+    {
+        $instructor = User::factory()->create(['role' => 'instructor']);
+        $student = User::factory()->create(['role' => 'student']);
+        $otherStudent = User::factory()->create(['role' => 'student']);
+        $course = $this->course($instructor);
+        $course->update(['join_code' => 'LEAVE123']);
+        Enrollment::create(['course_id' => $course->id, 'user_id' => $student->id, 'status' => 'active']);
+        Enrollment::create(['course_id' => $course->id, 'user_id' => $otherStudent->id, 'status' => 'active']);
+
+        Sanctum::actingAs($student);
+        $this->postJson("/api/courses/{$course->id}/leave", ['user_id' => $otherStudent->id])
+            ->assertOk()
+            ->assertJsonPath('message', 'You have unenrolled from Fixture Course.');
+
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'status' => 'dropped',
+        ]);
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $otherStudent->id,
+            'status' => 'active',
+        ]);
+        $this->getJson('/api/courses')->assertOk()->assertJsonCount(0, 'courses');
+
+        $this->postJson('/api/courses/join', ['code' => 'leave123'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Successfully re-enrolled in Fixture Course.');
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_course_leave_endpoint_rejects_non_students_and_inactive_enrollments(): void
+    {
+        $instructor = User::factory()->create(['role' => 'instructor']);
+        $student = User::factory()->create(['role' => 'student']);
+        $course = $this->course($instructor);
+
+        Sanctum::actingAs($instructor);
+        $this->postJson("/api/courses/{$course->id}/leave")->assertForbidden();
+
+        Sanctum::actingAs($student);
+        $this->postJson("/api/courses/{$course->id}/leave")
+            ->assertNotFound()
+            ->assertJsonPath('message', 'You are not actively enrolled in this course.');
+
+        Enrollment::create(['course_id' => $course->id, 'user_id' => $student->id, 'status' => 'dropped']);
+        $this->postJson("/api/courses/{$course->id}/leave")->assertNotFound();
+        $this->assertDatabaseHas('enrollments', [
+            'course_id' => $course->id,
+            'user_id' => $student->id,
+            'status' => 'dropped',
+        ]);
     }
 
     public function test_role_changes_cannot_invalidate_existing_course_assignments_or_enrollments(): void

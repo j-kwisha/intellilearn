@@ -1,0 +1,5 @@
+held_out_course,training_records,testing_records,accuracy,precision,recall,f1_score,specificity
+DEF-IT411,60,20,1.0,1.0,1.0,1.0,1.0
+DEF-IT412,60,20,1.0,1.0,1.0,1.0,1.0
+DEF-IT413,60,20,1.0,1.0,1.0,1.0,1.0
+DEF-IT414,60,20,1.0,1.0,1.0,1.0,1.0

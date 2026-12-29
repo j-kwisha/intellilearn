@@ -272,7 +272,7 @@ function AddQuestionForm({ courseId, assessmentId, onSuccess, onClose }) {
     e.preventDefault(); setSaving(true); setError('');
     try {
       const cleaned = questions.map(q => {
-        const out = { ...q, points: parseFloat(q.points) };
+        const out = { ...q, points: parseInt(q.points, 10) };
         if (q.type === 'essay' && q.rubric) {
           const error = rubricError(q.rubric, q.points); if (error) throw new Error(error);
           out.rubric = { ...q.rubric, total_points: Number(q.points) };
@@ -485,7 +485,7 @@ export default function InstructorAssessmentPage() {
       }
       const gradeArray = Object.entries(grades).filter(([, g]) => g.points_earned !== '' && g.points_earned !== null).map(([qId, g]) => ({
         question_id: parseInt(qId),
-        points_earned: parseFloat(g.points_earned) || 0,
+        points_earned: parseInt(g.points_earned, 10) || 0,
         ai_feedback: g.ai_feedback || '',
         ...(g.criterion_scores ? { criterion_scores: g.criterion_scores } : {}),
       }));
@@ -555,7 +555,7 @@ export default function InstructorAssessmentPage() {
   const pendingCount = submissions.filter((s) => s.status === 'submitted').length;
   const scoredSubmissions = submissions.filter(s => s.percentage != null);
   const avgScore = scoredSubmissions.length
-    ? (scoredSubmissions.reduce((sum, s) => sum + parseFloat(s.percentage), 0) / scoredSubmissions.length).toFixed(1)
+    ? Math.round(scoredSubmissions.reduce((sum, s) => sum + parseFloat(s.percentage), 0) / scoredSubmissions.length)
     : null;
 
   return (
@@ -569,11 +569,12 @@ export default function InstructorAssessmentPage() {
               ← Back to course
             </button>
             <h2 className="text-xl font-bold text-slate-800">{assessment.title}</h2>
+            {assessment.lesson && <p className="text-sm font-medium text-emerald-700 mt-1">Lesson {assessment.lesson.order + 1}: {assessment.lesson.title}</p>}
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full capitalize">
                 {assessment.type.replace(/_/g, ' ')}
               </span>
-              <span className="text-xs text-slate-400">{assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment · scored out of 100' : `${assessment.questions?.length || 0} questions · ${assessment.total_points} pts`}</span>
+              <span className="text-xs text-slate-400">{assessment.type === 'individual_activity' && assessment.file_path ? 'File assignment · scored out of 100' : `${assessment.questions?.length || 0} questions · ${Math.round(Number(assessment.total_points))} pts`}</span>
               {assessment.time_limit_minutes && <span className="text-xs text-slate-400">⏱ {assessment.time_limit_minutes} min</span>}
               <span className={`text-xs px-2 py-0.5 rounded-full ${assessment.is_published ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
                 {assessment.is_published ? 'Published' : 'Draft'}
@@ -676,7 +677,7 @@ export default function InstructorAssessmentPage() {
                       <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full capitalize">
                         {q.type.replace(/_/g, ' ')}
                       </span>
-                      <span className="text-xs text-slate-400">{q.points} pts</span>
+                      <span className="text-xs text-slate-400">{Math.round(Number(q.points))} pts</span>
                     </div>
                     {q.options && (
                       <div className="mt-3 space-y-1">
@@ -740,10 +741,10 @@ export default function InstructorAssessmentPage() {
                       <td className="px-5 py-3">
                         {s.percentage != null ? (
                           <span className={`font-semibold ${parseFloat(s.percentage) >= 75 ? 'text-emerald-600' : 'text-red-500'}`}>
-                            {s.percentage}%
+                            {Math.round(Number(s.percentage))}%
                           </span>
                         ) : <span className="text-slate-400">—</span>}
-                        {s.score != null && <p className="text-xs text-slate-400">{s.score}/{s.total_points} pts</p>}
+                        {s.score != null && <p className="text-xs text-slate-400">{Math.round(Number(s.score))}/{Math.round(Number(s.total_points))} pts</p>}
                       </td>
                       <td className="px-5 py-3">
                         <span className={`text-xs px-2 py-1 rounded-full font-medium capitalize ${
@@ -807,7 +808,7 @@ export default function InstructorAssessmentPage() {
               {assessment.type === 'individual_activity' && assessment.file_path ? <div className="space-y-4">
                 {selectedSubmission.file_path ? <button type="button" onClick={() => downloadActivitySubmission(courseId, assessmentId, selectedSubmission).catch(() => setGradeError('Could not download the submitted file.'))} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Download submitted file: {selectedSubmission.original_filename || 'activity'}</button> : <p className="text-sm text-slate-500">No submitted file.</p>}
                 <label className="block text-sm font-medium text-slate-700">Score out of 100
-                  <input type="number" min="0" max="100" step="0.01" value={activityScore} onChange={event => setActivityScore(event.target.value)} className="mt-2 block w-full rounded-lg border border-slate-300 p-2" />
+                  <input type="number" min="0" max="100" step="1" value={activityScore} onChange={event => setActivityScore(event.target.value)} className="mt-2 block w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <label className="block text-sm font-medium text-slate-700">Feedback
                   <textarea rows={3} value={activityFeedback} onChange={event => setActivityFeedback(event.target.value)} className="mt-2 block w-full rounded-lg border border-slate-300 p-2" />
@@ -817,7 +818,7 @@ export default function InstructorAssessmentPage() {
                   <p className="text-sm font-medium text-slate-800">
                     Q{idx + 1}: {answer.question?.question_text}
                   </p>
-                  <p className="text-xs text-slate-500 capitalize">{answer.question?.type?.replace(/_/g, ' ')} · {answer.question?.points} pts</p>
+                  <p className="text-xs text-slate-500 capitalize">{answer.question?.type?.replace(/_/g, ' ')} · {Math.round(Number(answer.question?.points))} pts</p>
                   <div className="bg-slate-50 rounded-lg p-3">
                     <p className="text-xs text-slate-500 mb-1">Student's answer:</p>
                     <p className="text-sm text-slate-800">{answer.answer_text || <span className="italic text-slate-400">No answer</span>}</p>
@@ -840,7 +841,7 @@ export default function InstructorAssessmentPage() {
                           type="number"
                           min={0}
                           max={answer.rubric_snapshot?.total_points ?? answer.question?.points}
-                          step="0.01"
+                          step={1}
                           value={grades[answer.question_id]?.points_earned ?? ''}
                           onChange={(e) => setGrades((prev) => ({
                             ...prev,

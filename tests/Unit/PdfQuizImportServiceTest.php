@@ -17,7 +17,7 @@ class PdfQuizImportServiceTest extends TestCase
         $this->assertSame('Which protocol delivers web pages? (2 points)', $first['question_text']);
         $this->assertSame(['HTTP', 'SMTP', 'FTP', 'DNS'], $first['options']);
         $this->assertSame('HTTP', $first['correct_answer']);
-        $this->assertSame(2.0, $first['points']);
+        $this->assertSame(2, $first['points']);
         $this->assertSame('Explain why privacy matters. (5 pts)', $draft['questions'][1]['question_text']);
         $this->assertSame('It protects personal information.', $draft['questions'][1]['correct_answer']);
     }

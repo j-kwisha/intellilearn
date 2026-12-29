@@ -11,6 +11,7 @@ export default function AdminCreateCoursePage() {
     description: '',
     instructor_id: '',
     semester: '',
+    year_level: '',
     section: '',
   });
   const [saving, setSaving] = useState(false);
@@ -129,7 +130,7 @@ export default function AdminCreateCoursePage() {
             )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div className="adm-course-schedule-grid">
             <div>
               <label style={labelStyle}>Semester</label>
               <input type="text" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}
@@ -137,9 +138,24 @@ export default function AdminCreateCoursePage() {
               {errors.semester && <p style={errorStyle}>{errors.semester[0]}</p>}
             </div>
             <div>
+              <label style={labelStyle}>Year Level</label>
+              <select value={form.year_level} onChange={(e) => setForm({ ...form, year_level: e.target.value })}
+                className={inputClass('year_level')}>
+                <option value="">Select year level</option>
+                <option value="1st Year">1st Year</option>
+                <option value="2nd Year">2nd Year</option>
+                <option value="3rd Year">3rd Year</option>
+                <option value="4th Year">4th Year</option>
+                <option value="5th Year">5th Year</option>
+                <option value="Graduate / Other">Graduate / Other</option>
+              </select>
+              {errors.year_level && <p style={errorStyle}>{errors.year_level[0]}</p>}
+            </div>
+            <div>
               <label style={labelStyle}>Section</label>
               <input type="text" value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })}
                 className={inputClass('section')} placeholder="e.g. BSIT-3A" />
+              {errors.section && <p style={errorStyle}>{errors.section[0]}</p>}
             </div>
           </div>
 

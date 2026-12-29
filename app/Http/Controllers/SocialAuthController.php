@@ -83,6 +83,7 @@ class SocialAuthController extends Controller
             // Only Google's verified email assertion can verify an OAuth account.
             if (!$user->hasVerifiedEmail()) $user->markEmailAsVerified();
             $user->update(['last_login_at' => now()]);
+            \App\Models\LoginEvent::record($user, 'google');
 
             // Generate token
             $token = $user->createToken('auth_token')->plainTextToken;

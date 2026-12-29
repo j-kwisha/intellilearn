@@ -211,7 +211,7 @@ export default function InstructorGradePage() {
             onClick={() => {
               const courseName = courses.find(c => c.id === selectedCourse)?.name || 'Course';
               const assessment = assessments.find(a => a.id === selectedAssessment);
-              const rows = submissions.map(sub => `<tr><td>${escapeHtml(sub.user?.first_name)} ${escapeHtml(sub.user?.last_name)}</td><td>#${sub.attempt_number}</td><td class="${sub.percentage >= 75 ? 'score-high' : 'score-low'}">${sub.percentage != null ? `${sub.percentage}%` : '\u2014'}</td><td>${escapeHtml(sub.status)}</td><td>${sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('en-PH') : '\u2014'}</td></tr>`).join('');
+              const rows = submissions.map(sub => `<tr><td>${escapeHtml(sub.user?.first_name)} ${escapeHtml(sub.user?.last_name)}</td><td>#${sub.attempt_number}</td><td class="${sub.percentage >= 75 ? 'score-high' : 'score-low'}">${sub.percentage != null ? `${Math.round(Number(sub.percentage))}%` : '\u2014'}</td><td>${escapeHtml(sub.status)}</td><td>${sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('en-PH') : '\u2014'}</td></tr>`).join('');
               printGradePage(`${courseName} — ${assessment?.title || 'Assessment'}`, `
                 <p class="print-meta">Assessment results · Printed: ${new Date().toLocaleString('en-PH')}</p>
                 <table><thead><tr><th>Student</th><th>Attempt</th><th>Score</th><th>Status</th><th>Submitted</th></tr></thead><tbody>${rows}</tbody></table>`);
@@ -262,7 +262,7 @@ export default function InstructorGradePage() {
                     <td>#{sub.attempt_number}</td>
                     <td>
                       {sub.percentage != null
-                        ? <span style={{ fontWeight:700, color: sub.percentage >= 75 ? '#15803d' : '#dc2626' }}>{sub.percentage}%</span>
+                        ? <span style={{ fontWeight:700, color: sub.percentage >= 75 ? '#15803d' : '#dc2626' }}>{Math.round(Number(sub.percentage))}%</span>
                         : <span style={{ color:'var(--instr-muted)' }}>â€”</span>
                       }
                     </td>
@@ -310,7 +310,7 @@ function GradingPanel({ submission, fileActivity, courseId, assessmentId, onClos
     setSaving(true);
     const gradeArray = Object.entries(grades)
       .filter(([, g]) => g.points_earned !== '' && g.points_earned !== null)
-      .map(([qId, g]) => ({ question_id: parseInt(qId), points_earned: parseFloat(g.points_earned), ai_feedback: g.ai_feedback || null, ...(g.criterion_scores ? { criterion_scores: g.criterion_scores } : {}) }));
+      .map(([qId, g]) => ({ question_id: parseInt(qId), points_earned: parseInt(g.points_earned, 10), ai_feedback: g.ai_feedback || null, ...(g.criterion_scores ? { criterion_scores: g.criterion_scores } : {}) }));
     try {
       if (fileActivity) {
         await api.put(`/courses/${courseId}/assessments/${assessmentId}/submissions/${submission.id}/grade-activity`, {
@@ -340,7 +340,7 @@ function GradingPanel({ submission, fileActivity, courseId, assessmentId, onClos
           {submission.file_path && <button type="button" className="instr-outline-btn" onClick={() => downloadActivitySubmission(courseId, assessmentId, submission).catch(() => alert('Could not download the submitted file.'))}>Download student work</button>}
           <div style={{ marginTop: 14 }}>
             <label className="instr-form-label">Score (0–100)</label>
-            <input type="number" min="0" max="100" step="0.01" value={activityScore} onChange={event => setActivityScore(event.target.value)} className="instr-form-input" />
+            <input type="number" min="0" max="100" step="1" value={activityScore} onChange={event => setActivityScore(event.target.value)} className="instr-form-input" />
           </div>
           <div style={{ marginTop: 12 }}>
             <label className="instr-form-label">Feedback</label>
@@ -364,7 +364,7 @@ function GradingPanel({ submission, fileActivity, courseId, assessmentId, onClos
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'12px' }}>
               <div>
                 <label className="instr-form-label">Points (max {answer.rubric_snapshot?.total_points ?? answer.question?.points})</label>
-                <input type="number" min={0} max={answer.rubric_snapshot?.total_points ?? answer.question?.points} step="0.01"
+                <input type="number" min={0} max={answer.rubric_snapshot?.total_points ?? answer.question?.points} step="1"
                   value={grades[answer.question_id]?.points_earned ?? ''}
                   onChange={e => updateGrade(answer.question_id, 'points_earned', e.target.value)}
                   className="instr-form-input" />

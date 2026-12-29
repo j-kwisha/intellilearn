@@ -1,0 +1,104 @@
+{
+  "dataset": "expanded_80_students.csv",
+  "dataset_kind": "synthetic title-defense demonstration data",
+  "record_count": 80,
+  "not_at_risk_count": 56,
+  "at_risk_count": 24,
+  "features": [
+    "quiz_avg",
+    "login_count",
+    "submission_rate",
+    "missed_tasks"
+  ],
+  "target": "at_risk",
+  "random_state": 42,
+  "trees": 100,
+  "expanded_5_fold_stratified_cross_validation": {
+    "true_negative": 56,
+    "false_positive": 0,
+    "false_negative": 0,
+    "true_positive": 24,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "specificity": 1.0,
+    "confidence_intervals_95_wilson": {
+      "accuracy": [
+        0.9541818704644727,
+        0.9999999999999998
+      ],
+      "precision": [
+        0.8620237953250198,
+        1.0
+      ],
+      "recall": [
+        0.8620237953250198,
+        1.0
+      ],
+      "specificity": [
+        0.9358060632812366,
+        1.0
+      ]
+    }
+  },
+  "leave_one_course_out_validation": {
+    "true_negative": 56,
+    "false_positive": 0,
+    "false_negative": 0,
+    "true_positive": 24,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "specificity": 1.0,
+    "confidence_intervals_95_wilson": {
+      "accuracy": [
+        0.9541818704644727,
+        0.9999999999999998
+      ],
+      "precision": [
+        0.8620237953250198,
+        1.0
+      ],
+      "recall": [
+        0.8620237953250198,
+        1.0
+      ],
+      "specificity": [
+        0.9358060632812366,
+        1.0
+      ]
+    }
+  },
+  "original_20_record_model_on_expanded_dataset": {
+    "true_negative": 56,
+    "false_positive": 0,
+    "false_negative": 8,
+    "true_positive": 16,
+    "accuracy": 0.9,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1_score": 0.8,
+    "specificity": 1.0,
+    "confidence_intervals_95_wilson": {
+      "accuracy": [
+        0.8148931119389591,
+        0.9484523844326191
+      ],
+      "precision": [
+        0.8063923194655636,
+        1.0
+      ],
+      "recall": [
+        0.4670631683813174,
+        0.8202780967270225
+      ],
+      "specificity": [
+        0.9358060632812366,
+        1.0
+      ]
+    }
+  },
+  "interpretation": "Supplemental synthetic evaluation only; retain the original pilot and report the dataset limitations."
+}

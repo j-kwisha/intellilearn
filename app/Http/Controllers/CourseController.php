@@ -56,7 +56,7 @@ class CourseController extends Controller
      * CREATE A NEW COURSE
      *
      * POST /api/courses
-     * Body: { name, code, description, instructor_id (admin only), semester, section }
+     * Body: { name, code, description, instructor_id (admin only), semester, year_level, section }
      *
      * Admins can create courses for any instructor.
      * Instructors can create their own courses (instructor_id is auto-set).
@@ -76,6 +76,7 @@ class CourseController extends Controller
             'code'        => ['required', 'string', 'max:50', 'unique:courses'],
             'description' => ['nullable', 'string'],
             'semester'    => ['required', 'string', 'max:100'],
+            'year_level'  => ['nullable', 'string', 'max:40'],
             'section'     => ['nullable', 'string', 'max:50'],
         ];
 
@@ -131,17 +132,17 @@ class CourseController extends Controller
      * UPDATE A COURSE
      *
      * PUT /api/courses/{id}
-     * Body: { name, code, description, instructor_id, semester, section, status }
+     * Body: { name, code, description, instructor_id, semester, year_level, section, status }
      *
-     * Only admins can update courses.
+     * Admins can update any course. Instructors can update courses they own.
      */
     public function update(Request $request, Course $course): JsonResponse
     {
         $user = $request->user();
 
-        if (! $user->isAdmin()) {
+        if (! $user->isAdmin() && ! ($user->isInstructor() && $course->instructor_id === $user->id)) {
             return response()->json([
-                'message' => 'Only administrators can update courses.',
+                'message' => 'You do not have permission to update this course.',
             ], 403);
         }
 
@@ -149,8 +150,11 @@ class CourseController extends Controller
             'name'          => ['sometimes', 'string', 'max:255'],
             'code'          => ['sometimes', 'string', 'max:50', 'unique:courses,code,' . $course->id],
             'description'   => ['nullable', 'string'],
-            'instructor_id' => ['sometimes', Rule::exists('users', 'id')->where('role', 'instructor')],
+            'syllabus_details' => ['nullable', 'string', 'max:20000'],
+            'consultation_hours' => ['nullable', 'string', 'max:5000'],
+            'instructor_id' => [$user->isAdmin() ? 'sometimes' : 'prohibited', Rule::exists('users', 'id')->where('role', 'instructor')],
             'semester'      => ['sometimes', 'string', 'max:100'],
+            'year_level'    => ['nullable', 'string', 'max:40'],
             'section'       => ['nullable', 'string', 'max:50'],
             'status'        => ['sometimes', 'in:active,archived'],
         ]);
@@ -273,6 +277,40 @@ class CourseController extends Controller
 
         return response()->json([
             'message' => 'Student unenrolled successfully.',
+        ]);
+    }
+
+    /**
+     * LET A STUDENT LEAVE A COURSE
+     *
+     * POST /api/courses/{id}/leave
+     *
+     * Students may only drop their own active enrollment. The enrollment row is
+     * retained so existing submissions and grades remain available for records.
+     */
+    public function leave(Request $request, Course $course): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user->isStudent()) {
+            return response()->json([
+                'message' => 'Only students can unenroll themselves from a course.',
+            ], 403);
+        }
+
+        $updated = Enrollment::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->where('status', 'active')
+            ->update(['status' => 'dropped']);
+
+        if ($updated === 0) {
+            return response()->json([
+                'message' => 'You are not actively enrolled in this course.',
+            ], 404);
+        }
+
+        return response()->json([
+            'message' => 'You have unenrolled from ' . $course->name . '.',
         ]);
     }
 

@@ -36,6 +36,11 @@ const NAV = [
       <path d="M6 12v5c0 1.1 2.7 2.5 6 2.5s6-1.4 6-2.5v-5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
     </svg>
   )},
+  { label: 'Analytics', path: '/instructor/analytics', icon: (
+    <svg className="instr-nav-icon" viewBox="0 0 24 24" fill="none">
+      <path d="M4 20V11M10 20V5M16 20v-7M22 20V8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  )},
   { label: 'Profile', path: '/instructor/profile', icon: (
     <svg className="instr-nav-icon" viewBox="0 0 24 24" fill="none">
       <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2"/>

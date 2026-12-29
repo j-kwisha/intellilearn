@@ -1,0 +1,57 @@
+{
+  "record_count": 80,
+  "course_count": 4,
+  "class_distribution": {
+    "not_at_risk": 56,
+    "at_risk": 24
+  },
+  "course_distribution": [
+    {
+      "course_code": "DEF-IT411",
+      "not_at_risk": 14,
+      "at_risk": 6
+    },
+    {
+      "course_code": "DEF-IT412",
+      "not_at_risk": 14,
+      "at_risk": 6
+    },
+    {
+      "course_code": "DEF-IT413",
+      "not_at_risk": 14,
+      "at_risk": 6
+    },
+    {
+      "course_code": "DEF-IT414",
+      "not_at_risk": 14,
+      "at_risk": 6
+    }
+  ],
+  "feature_unique_value_counts": {
+    "quiz_avg": 66,
+    "login_count": 1,
+    "submission_rate": 1,
+    "missed_tasks": 1
+  },
+  "constant_features": [
+    "login_count",
+    "submission_rate",
+    "missed_tasks"
+  ],
+  "quiz_average_range": [
+    47.25,
+    97.0
+  ],
+  "outcome_grade_range": [
+    46.25,
+    93.1
+  ],
+  "label_definition": "at_risk = 1 when final course remarks are Failed (overall grade below 75)",
+  "limitations": [
+    "All 80 records are synthetic title-defense demonstration data, not observations from real learners.",
+    "The pass/fail groups were deliberately generated with separated score ranges.",
+    "Quiz average contributes to the final course grade used to define the target label.",
+    "All students completed every published assessment, making login_count, submission_rate, and missed_tasks constant in this snapshot.",
+    "The results demonstrate pipeline behavior and reproducibility; they do not establish real-world predictive validity."
+  ]
+}

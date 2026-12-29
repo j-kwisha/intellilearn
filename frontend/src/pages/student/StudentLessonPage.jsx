@@ -11,9 +11,12 @@ export default function StudentLessonPage() {
   const [loading, setLoading] = useState(true);
   const [markError, setMarkError] = useState('');
   const [autoMarked, setAutoMarked] = useState(false);
+  const [isMarking, setIsMarking] = useState(false);
+  const [modulePlan, setModulePlan] = useState(null);
   const startTime = useRef(null);
   const timerRef = useRef(null);
   const markedRef = useRef(false);
+  const requestedPlanRef = useRef(false);
 
   useEffect(() => {
     api.get(`/courses/${courseId}/lessons/${lessonId}`)
@@ -29,6 +32,7 @@ export default function StudentLessonPage() {
   const markAsDone = useCallback(async () => {
     if (markedRef.current) return;
     markedRef.current = true;
+    setIsMarking(true);
     setMarkError('');
     const secondsSpent = Math.round((Date.now() - (startTime.current ?? Date.now())) / 1000);
     try {
@@ -42,6 +46,8 @@ export default function StudentLessonPage() {
       console.error(err);
       markedRef.current = false;
       setMarkError(err.response?.data?.message || 'Could not mark lesson as done. Please try again.');
+    } finally {
+      setIsMarking(false);
     }
   }, [courseId, lessonId]);
 
@@ -64,6 +70,14 @@ export default function StudentLessonPage() {
     return () => clearInterval(timerRef.current);
   }, [lesson, lessonId, autoMarked, markAsDone]);
 
+  useEffect(() => {
+    if ((!autoMarked && lesson?.my_progress !== 'done') || requestedPlanRef.current) return;
+    requestedPlanRef.current = true;
+    api.get(`/learning-analytics/courses/${courseId}/recommendations`, { params: { lesson_id: lessonId } })
+      .then(({ data }) => setModulePlan(data))
+      .catch(() => setModulePlan(null));
+  }, [autoMarked, courseId, lesson?.my_progress, lessonId]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -74,12 +88,7 @@ export default function StudentLessonPage() {
 
   if (!lesson) return <p className="text-slate-500">Lesson not found.</p>;
 
-  const statusColors = {
-    pending: 'bg-slate-100 text-slate-600',
-    in_progress: 'bg-amber-100 text-amber-700',
-    done: 'bg-emerald-100 text-emerald-700',
-    missing: 'bg-red-100 text-red-700',
-  };
+  const statusClass = `lesson-progress-badge lesson-progress-badge--${(lesson.my_progress || 'pending').replace('_', '-')}`;
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -102,9 +111,8 @@ export default function StudentLessonPage() {
               </span>
             )}
           </div>
-          <span className={`text-xs font-medium px-2.5 py-1 rounded-full capitalize shrink-0
-            ${statusColors[lesson.my_progress] || statusColors.pending}`}>
-            {lesson.my_progress || 'pending'}
+          <span className={statusClass}>
+            {(lesson.my_progress || 'pending').replace('_', ' ')}
           </span>
         </div>
         {lesson.description && (
@@ -158,6 +166,18 @@ export default function StudentLessonPage() {
 
       {/* Auto-done countdown — hidden from students, runs silently in background */}
 
+      {lesson.my_progress !== 'done' && !autoMarked && (
+        <div className="lesson-complete-panel">
+          <div>
+            <h3>Finished reviewing this lesson?</h3>
+            <p>Mark it as done so your course progress stays up to date.</p>
+          </div>
+          <button type="button" onClick={markAsDone} disabled={isMarking} className="lesson-mark-done-btn">
+            {isMarking ? 'Saving...' : 'Mark as Done'}
+          </button>
+        </div>
+      )}
+
       {/* Error message */}
       {markError && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-center">
@@ -176,6 +196,24 @@ export default function StudentLessonPage() {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center">
           <p className="text-emerald-700 font-medium text-sm">✓ You've completed this lesson!</p>
         </div>
+      )}
+
+      {modulePlan && (
+        <section className="module-feedback-panel">
+          <p className="learning-eyebrow">MODULE-SPECIFIC AI SUPPORT</p>
+          <h3>Your next learning steps</h3>
+          <p>{modulePlan.summary}</p>
+          <div className="module-feedback-list">
+            {modulePlan.recommendations.map((item, index) => (
+              <article key={`${item.title}-${index}`}>
+                <strong>{item.title}</strong>
+                <span>{item.reason}</span>
+                <p>{item.action}</p>
+              </article>
+            ))}
+          </div>
+          <small>{modulePlan.source === 'ai' ? 'Grounded in this module and your recorded learning data.' : 'Data-based guidance is shown while the AI provider is unavailable.'}</small>
+        </section>
       )}
     </div>
   );

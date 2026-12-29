@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
-import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import ComputerIcon from '@mui/icons-material/Computer';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import EngineeringIcon from '@mui/icons-material/Engineering';
 import AutoStoriesIcon from '@mui/icons-material/AutoStories';
 import ScienceIcon from '@mui/icons-material/Science';
+import LogoutIcon from '@mui/icons-material/Logout';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 
 const courseColors = [
   { bg: '#EEF3FF', icon: <ComputerIcon fontSize="medium" sx={{ color: '#4c6ef5' }} /> },
@@ -80,11 +81,45 @@ function JoinByCodeModal({ onClose, onJoined }) {
   );
 }
 
+function UnenrollModal({ course, loading, error, onCancel, onConfirm }) {
+  return (
+    <div className="student-course-modal-backdrop" role="presentation" onMouseDown={loading ? undefined : onCancel}>
+      <div
+        className="student-course-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unenroll-course-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="student-course-modal-icon" aria-hidden="true"><LogoutIcon /></div>
+        <h3 id="unenroll-course-title">Unenroll from this course?</h3>
+        <p>
+          <strong>{course.name}</strong> will be removed from your course list. Your existing
+          submissions and grades will remain saved.
+        </p>
+        {error && <div className="student-course-modal-error" role="alert">{error}</div>}
+        <div className="student-course-modal-actions">
+          <button type="button" className="student-course-modal-cancel" onClick={onCancel} disabled={loading}>
+            Keep Course
+          </button>
+          <button type="button" className="student-course-modal-confirm" onClick={onConfirm} disabled={loading}>
+            {loading ? 'Unenrolling...' : 'Yes, Unenroll'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function StudentCoursesListPage() {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+  const [courseToLeave, setCourseToLeave] = useState(null);
+  const [leavingCourse, setLeavingCourse] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
+  const [openCourseMenuId, setOpenCourseMenuId] = useState(null);
 
   const fetchCourses = () => {
     api.get('/courses')
@@ -95,11 +130,56 @@ export default function StudentCoursesListPage() {
 
   useEffect(() => { fetchCourses(); }, []);
 
+  useEffect(() => {
+    if (openCourseMenuId === null) return undefined;
+
+    const closeMenu = () => setOpenCourseMenuId(null);
+    const closeMenuOnEscape = (event) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+
+    document.addEventListener('click', closeMenu);
+    document.addEventListener('keydown', closeMenuOnEscape);
+    return () => {
+      document.removeEventListener('click', closeMenu);
+      document.removeEventListener('keydown', closeMenuOnEscape);
+    };
+  }, [openCourseMenuId]);
+
   const handleJoined = (message) => {
     setShowJoinModal(false);
     setSuccessMsg(message);
     fetchCourses();
     setTimeout(() => setSuccessMsg(''), 4000);
+  };
+
+  const openUnenrollModal = (course) => {
+    setCourseToLeave(course);
+    setLeaveError('');
+  };
+
+  const closeUnenrollModal = () => {
+    if (leavingCourse) return;
+    setCourseToLeave(null);
+    setLeaveError('');
+  };
+
+  const handleUnenroll = async () => {
+    if (!courseToLeave || leavingCourse) return;
+
+    setLeavingCourse(true);
+    setLeaveError('');
+    try {
+      const response = await api.post(`/courses/${courseToLeave.id}/leave`);
+      setCourses((current) => current.filter((course) => course.id !== courseToLeave.id));
+      setCourseToLeave(null);
+      setSuccessMsg(response.data.message || 'You have unenrolled from the course.');
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (error) {
+      setLeaveError(error.response?.data?.message || 'Could not unenroll from this course. Please try again.');
+    } finally {
+      setLeavingCourse(false);
+    }
   };
 
   if (loading) {
@@ -130,6 +210,16 @@ export default function StudentCoursesListPage() {
         <JoinByCodeModal onClose={() => setShowJoinModal(false)} onJoined={handleJoined} />
       )}
 
+      {courseToLeave && (
+        <UnenrollModal
+          course={courseToLeave}
+          loading={leavingCourse}
+          error={leaveError}
+          onCancel={closeUnenrollModal}
+          onConfirm={handleUnenroll}
+        />
+      )}
+
       {/* Course cards — exact same markup as the original dashboard course list */}
       <div className="courses-list">
         {courses.length === 0 ? (
@@ -138,11 +228,8 @@ export default function StudentCoursesListPage() {
           courses.map((course, idx) => {
             const theme = courseColors[idx % courseColors.length];
             return (
-              <Link
-                key={course.id}
-                to={`/student/courses/${course.id}`}
-                className="course-card"
-              >
+              <div className="student-course-card-shell" key={course.id}>
+                <Link to={`/student/courses/${course.id}`} className="course-card">
                 <div className="course-card-left" style={{ background: theme.bg }}>
                   {theme.icon}
                 </div>
@@ -150,7 +237,7 @@ export default function StudentCoursesListPage() {
                   <h2>{course.name}</h2>
                   <p>
                     {course.description ||
-                      `${course.code || ''}  Section ${course.section || 'N/A'}`}
+                      [course.code, course.year_level, course.section ? `Section ${course.section}` : 'Section N/A'].filter(Boolean).join(' · ')}
                   </p>
                   <small>
                     By <strong>
@@ -158,10 +245,36 @@ export default function StudentCoursesListPage() {
                     </strong>
                   </small>
                 </div>
-                <div className="course-card-action">
-                  <ArrowForwardIosIcon sx={{ fontSize: 14 }} />
+                </Link>
+                <div className="student-course-options" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    type="button"
+                    className="student-course-menu-trigger"
+                    onClick={() => setOpenCourseMenuId((current) => current === course.id ? null : course.id)}
+                    aria-label={`Course options for ${course.name}`}
+                    aria-haspopup="menu"
+                    aria-expanded={openCourseMenuId === course.id}
+                  >
+                    <MoreVertIcon sx={{ fontSize: 22 }} />
+                  </button>
+                  {openCourseMenuId === course.id && (
+                    <div className="student-course-menu" role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="student-course-menu-item student-course-menu-item--danger"
+                        onClick={() => {
+                          setOpenCourseMenuId(null);
+                          openUnenrollModal(course);
+                        }}
+                      >
+                        <LogoutIcon sx={{ fontSize: 17 }} />
+                        <span>Unenroll</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </Link>
+              </div>
             );
           })
         )}
